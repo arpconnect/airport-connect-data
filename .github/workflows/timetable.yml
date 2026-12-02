@@ -1,4 +1,4 @@
-# Construction et publication quotidiennes de la base d'horaires (spec § 17, ADR-8).
+# Construction et publication de la base d'horaires, quatre fois par jour (spec § 17, ADR-8).
 # Aucun secret : GitHub fournit le jeton du traitement (permission contents: write).
 # Publication : la base en pièce jointe d'une release « timetable-<version> », puis le manifeste
 # commité dans published/timetable/manifest.json (tools/pipeline/publish_timetable.sh).
@@ -6,7 +6,10 @@ name: timetable
 
 on:
   schedule:
-    - cron: "17 4 * * *"      # chaque jour à 04:17 UTC
+    # Quatre passages par jour (2 décembre 2026) : GitHub lance les traitements planifiés avec des heures de retard
+    # (relevé du 26 novembre au 2 décembre 2026 : de 9 à 18 h après 04:17 UTC). Un passage ne reconstruit et ne
+    # publie que si le GTFS ou les entrées ont changé ; les autres s'arrêtent après la comparaison des empreintes.
+    - cron: "17 3,9,15,21 * * *"   # 03:17, 09:17, 15:17, 21:17 UTC
   workflow_dispatch: {}
 
 permissions:
