@@ -13,6 +13,7 @@ Toutes les heures sont calculées selon la norme GTFS : midi local moins 12 h + 
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import sqlite3
@@ -460,7 +461,7 @@ class Timetable:
         """Quais d'une destination : ("place", id), ("airport", secteur) ou ("stop_area", parent_station GTFS).
 
         Lieu aéroportuaire : ses quais et ceux de ses sous-lieux. Lieu ville (Paris) : les quais de ses
-        points de montée, toutes lignes confondues (gares et terminus parisiens). Aéroport : les quais de tous
+        points de montée dans la ville, toutes lignes confondues (gares et terminus parisiens ; pas ceux hors de la ville, R-102). Aéroport : les quais de tous
         ses lieux (une gare comme celle du métro 14 à Orly, rattachée par IDFM aux terminaux 1-2-3, compte pour
         tout l'aéroport). Zone d'arrêt : ses quais. Une destination inconnue de la base lève une erreur."""
         kind, ident = destination
@@ -476,9 +477,12 @@ class Timetable:
                 raise KeyError(f"lieu inconnu dans la base : {ident}")
             if row[0] == "airport":
                 return frozenset(self.stop_points_of_place(ident))
+            # R-102 (2 décembre 2026) : un point de montée hors de la ville n'est pas une destination « Paris ».
+            row = self.con.execute("SELECT value FROM meta WHERE key = 'city_outside_stop_areas'").fetchone()
+            outside = set(json.loads(row[0])) if row else set()
             return frozenset(r[0] for r in self.con.execute(
-                """SELECT sp.gtfs_id FROM place_boarding pb JOIN stop_point sp ON sp.stop_area_id = pb.stop_area_id
-                   WHERE pb.place_id = ?""", (ident,)))
+                """SELECT sp.gtfs_id, a.gtfs_id FROM place_boarding pb JOIN stop_point sp ON sp.stop_area_id = pb.stop_area_id
+                   JOIN stop_area a ON a.id = pb.stop_area_id WHERE pb.place_id = ?""", (ident,)) if r[1] not in outside)
         if kind == "stop_area":
             if self.con.execute("SELECT 1 FROM stop_area WHERE gtfs_id = ?", (ident,)).fetchone() is None:
                 raise KeyError(f"zone d'arrêt inconnue dans la base : {ident}")

@@ -406,6 +406,9 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
     # L'ordre de data/places.json est celui du sélecteur de l'accueil (sort_order).
     order = {p["id"]: i for i, p in enumerate(places_doc["places"])}
     city_boarding = []                                   # (lieu, code ligne, zone d'arrêt GTFS, nom attendu)
+    # R-100, R-102 (2 décembre 2026) : point de montée hors de la ville (« outside_city ») : carte de l'accueil, mais
+    # pas une destination « Paris ». Zones publiées dans meta (« city_outside_stop_areas »), sans changer le schéma.
+    outside_areas = set()
     for p in sorted(places_doc["places"], key=lambda x: x["id"]):
         kind = p.get("kind")
         if kind not in ("airport", "city"):
@@ -456,6 +459,8 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
                     continue
                 cur.execute("INSERT INTO place_boarding VALUES (?,?,?)", (p["id"], line_id[code], area_id[area]))
                 city_boarding.append((p["id"], code, area, b.get("name")))
+                if b.get("outside_city"):
+                    outside_areas.add(area)
             continue
         pts = set(p.get("stop_points", []))
         for a in p.get("stop_areas", []):
@@ -564,6 +569,8 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
     published = apply_adjustments(cur, published_adj, line_id, area_id, point_id, stops_all, children,
                                   patterns, trip_rows, report)
     check_city_boarding(cur, city_boarding, stops_all, report)
+    if outside_areas:
+        cur.execute("INSERT INTO meta VALUES (?,?)", ("city_outside_stop_areas", json.dumps(sorted(outside_areas))))
 
     con.commit()
     # Contrôles d'intégrité de la base produite

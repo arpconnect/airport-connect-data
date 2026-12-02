@@ -228,6 +228,9 @@ def data_files() -> None:
                 check("places.json", f"{p['id']} {b.get('line')} ligne active", ln.get("state"), "active")
                 check("places.json", f"{p['id']} {b.get('line')} zone d'arrêt et nom",
                       str(b.get("stop_area", "")).startswith("IDFM:") and bool(b.get("name")), True)
+                # R-100, R-102 : « outside_city » (point de montée hors de la ville, pas une destination « Paris ») est un booléen
+                check("places.json", f"{p['id']} {b.get('line')} outside_city booléen",
+                      isinstance(b.get("outside_city", False), bool), True)
     check("places.json", "un seul lieu ville, en tête (lieu par défaut de l'accueil)",
           [p["id"] for p in places if p.get("kind") == "city"] == [places[0]["id"]], True)
     terminal_names(json.loads((ROOT / "data" / "places.json").read_text(encoding="utf-8")).get("terminal_names"), places, ids)

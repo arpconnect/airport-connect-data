@@ -249,6 +249,26 @@ def main() -> int:
               g, [("BUS_X", "direction:1", "Gare Centrale", ["09:00"])])
         tt.con.close()
 
+        # Point de montée hors de la ville (R-100, R-102, 2 décembre 2026) : carte de l'accueil, pas une destination « Paris ».
+        check("sans point hors de la ville : pas de clé city_outside_stop_areas",
+              sqlite3.connect(str(db)).execute("SELECT COUNT(*) FROM meta WHERE key = 'city_outside_stop_areas'").fetchone()[0], 0)
+        p = copy.deepcopy(PLACES)
+        p["places"][0]["boarding"][0]["outside_city"] = True
+        db_out, errors, warns = build(tmp, gtfs, p, "outside")
+        check("point hors de la ville : aucune erreur", errors, [])
+        con_out = sqlite3.connect(str(db_out))
+        check("point hors de la ville : zone publiée dans meta",
+              con_out.execute("SELECT value FROM meta WHERE key = 'city_outside_stop_areas'").fetchone()[0], '["ZC"]')
+        con_out.close()
+        tt = Timetable(str(db_out))
+        check("point hors de la ville : carte de l'accueil gardée",
+              [(x.line, x.key) for x in tt.place_departures("paris", datetime(2026, 7, 2, 7, 50, tzinfo=PARIS))], [("BUS_X", "sector:ROISSY")])
+        check("point hors de la ville : pas une destination « Paris »", tt.destination_stop_points(("place", "paris")), frozenset())
+        tt.con.close()
+        tt = Timetable(str(db))
+        check("point dans la ville : destination « Paris »", bool(tt.destination_stop_points(("place", "paris"))), True)
+        tt.con.close()
+
         # point de montée d'une ligne qui ne mène pas à l'aéroport : alerte, carte « Horaires indisponibles »
         p = copy.deepcopy(PLACES)
         p["places"][0]["boarding"].append({"line": "BUS_Y", "stop_area": "ZC", "name": "Gare Centrale"})

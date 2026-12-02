@@ -136,7 +136,11 @@
        {"line": "BUS_N139", "stop_area": "IDFM:73626", "name": "Gare de Lyon"},
        {"line": "BUS_N140", "stop_area": "IDFM:71359", "name": "Gare de l'Est"},
        {"line": "BUS_N143", "stop_area": "IDFM:71359", "name": "Gare de l'Est"},
-       {"line": "BUS_N42", "stop_area": "IDFM:71359", "name": "Gare de l'Est"}
+       {"line": "BUS_N42", "stop_area": "IDFM:71359", "name": "Gare de l'Est"},
+       {"line": "BUS_9509", "stop_area": "IDFM:65582", "name": "Garges - Sarcelles", "outside_city": true},
+       {"line": "BUS_9517", "stop_area": "IDFM:490784", "name": "Saint-Denis - Pleyel", "outside_city": true},
+       {"line": "ORLYVAL", "stop_area": "IDFM:69759", "name": "Antony", "outside_city": true},
+       {"line": "BUS_183", "stop_area": "IDFM:69852", "name": "Choisy-le-Roi", "outside_city": true}
      ]},
     {"id": "cdg-t1", "kind": "airport", "sector": "ROISSY", "label_fr": "Terminal 1", "label_en": "Terminal 1", "short_label": "T1",
      "stop_areas": ["IDFM:69212"], "stop_points": []},
