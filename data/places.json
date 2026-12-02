@@ -113,6 +113,12 @@
     "decided_on": "2026-12-02"},
    {"stop": "IDFM:39864", "gtfs_name": "Gare de Corbeil-Essonnes Henri Barbusse", "name": "Gare de Corbeil-Essonnes",
     "reason": "Nom de l'arrêt du N139 à Corbeil-Essonnes : « Gare de Corbeil-Essonnes », sans « Henri Barbusse » (demande de Julien du 2 décembre 2026).",
+    "decided_on": "2026-12-02"},
+   {"stop": "IDFM:monomodalStopPlace:462398", "gtfs_name": "Aéroport CDG 1 (Terminal 3) - RER", "name": "Aéroport CDG 1 - Terminal 3",
+    "reason": "Nom des gares du RER B à l'aéroport Charles-de-Gaulle : « Aéroport CDG 1 - Terminal 3 » et « Aéroport CDG 2 - Terminal 2 » (demande de Julien du 2 décembre 2026).",
+    "decided_on": "2026-12-02"},
+   {"stop": "IDFM:monomodalStopPlace:473364", "gtfs_name": "Aéroport Charles de Gaulle 2 (Terminal 2)", "name": "Aéroport CDG 2 - Terminal 2",
+    "reason": "Nom des gares du RER B à l'aéroport Charles-de-Gaulle : « Aéroport CDG 1 - Terminal 3 » et « Aéroport CDG 2 - Terminal 2 » (demande de Julien du 2 décembre 2026).",
     "decided_on": "2026-12-02"}
   ]
  },
