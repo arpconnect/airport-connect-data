@@ -224,12 +224,30 @@ def active_dates(sid: str, cal: dict, cald: dict) -> set:
     return out
 
 
+def previous_day_complete(day: date, trips: dict, svc_dates: dict, lines_doc: dict, last: date) -> bool:
+    """La veille du jour de construction est-elle complète dans le GTFS (R-22, révision du 2 décembre 2026) ? Les jours
+    passés partiels n'ont que des trains SNCF (constat du 8 octobre 2026) : la veille est complète si les lignes autres
+    que les trains y ont des trajets, au moins 80 % de ceux du même jour de la semaine suivante (ou précédente)."""
+    kind = {l["idfm_route_id"]: l["app_type"] for l in lines_doc["lines"] if l["state"] == "active"}
+    others = [t["service_id"] for t in trips.values() if kind.get(t["route_id"]) not in (None, "TRAIN")]
+
+    def count(d: date) -> int:
+        return sum(1 for sid in others if d in svc_dates.get(sid, ()))
+
+    n = count(day)
+    ref = day + timedelta(days=7) if day + timedelta(days=7) <= last else day - timedelta(days=7)
+    m = count(ref)
+    return n > 0 and (m == 0 or n >= 0.8 * m)
+
+
 def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_doc, report: Report,
              today: date | None = None) -> dict:
     """Construit la base. [today] (jour de la construction, heure de Paris) borne le début de la validité :
     le GTFS IDFM publie aussi quelques jours passés, de façon partielle (constaté le 8 octobre 2026 : du 5 au
     7 octobre, seuls les trains SNCF y figurent). Ces jours restent dans les masques de service, mais la base
-    ne les déclare pas valides : l'application n'en tire ni passage ni fin de service (R-153, R-173)."""
+    ne les déclare pas valides : l'application n'en tire ni passage ni fin de service (R-153, R-173).
+    La veille est gardée quand elle est complète (révision du 2 décembre 2026) : une base construite après minuit
+    couvre ainsi les trajets de la nuit en cours, que l'application aurait sinon dits incomplets jusqu'à leur fin."""
     routes, agencies, trips, stop_times, stops_all, wanted_points, cal, cald, agency_last = read_feed(
         zip_path, lines_doc, places_doc, report)
 
@@ -245,6 +263,9 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
         report.error("window_too_long", {"days": window, "max": MAX_WINDOW_DAYS})
         return {}
     start = min(max(base, today), last) if today else base
+    if today and start == today and start - timedelta(days=1) >= base and \
+            previous_day_complete(start - timedelta(days=1), trips, svc_dates, lines_doc, last):
+        start -= timedelta(days=1)
 
     con = sqlite3.connect(db_path)
     con.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
