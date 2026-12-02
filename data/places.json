@@ -95,7 +95,13 @@
     "decided_on": "2026-11-24"},
    {"stop": "IDFM:73595", "gtfs_name": "Parking Px", "name": "Parking PX",
     "reason": "Graphie du CDGVal : sigles des parkings en capitales et station de la gare nommée « Terminal 2 », comme sur la signalétique (demande de Julien du 24 novembre 2026).",
-    "decided_on": "2026-11-24"}
+    "decided_on": "2026-11-24"},
+   {"stop": "IDFM:35253", "gtfs_name": "Gare de Brétigny Place", "name": "Gare de Brétigny",
+    "reason": "Nom de l'arrêt du N131 à Brétigny : « Gare de Brétigny », sans « Place » (demande de Julien du 2 décembre 2026).",
+    "decided_on": "2026-12-02"},
+   {"stop": "IDFM:427100", "gtfs_name": "Gare de Brétigny Place", "name": "Gare de Brétigny",
+    "reason": "Nom de l'arrêt du N131 à Brétigny : « Gare de Brétigny », sans « Place » (demande de Julien du 2 décembre 2026).",
+    "decided_on": "2026-12-02"}
   ]
  },
  "places": [

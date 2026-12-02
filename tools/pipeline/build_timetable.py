@@ -96,7 +96,7 @@ def load_inputs(data_dir: Path):
     return lines, places, adjustments
 
 
-NOTICE_SCREENS = {"home", "search", "plan"}
+NOTICE_SCREENS = {"home", "search", "plan", "line"}
 NOTICE_SECTORS = {"ROISSY", "ORLY", "BOURGET"}
 # Sorte d'un message (R-108) : « disruption » (perturbation : le bandeau s'appelle « Perturbations ») ou « info ».
 NOTICE_KINDS = {"disruption", "info"}

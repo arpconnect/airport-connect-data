@@ -352,7 +352,7 @@ def terminal_names(meta, places: list, ids: list) -> None:
         for n in ndoc.get("notices", []):
             f = f"notices.json {n.get('id')}"
             check(f, "secteurs connus", bool(n.get("sectors")) and set(n["sectors"]) <= {"ROISSY", "ORLY", "BOURGET"}, True)
-            check(f, "écrans connus", bool(n.get("screens")) and set(n["screens"]) <= {"home", "search", "plan"}, True)
+            check(f, "écrans connus", bool(n.get("screens")) and set(n["screens"]) <= {"home", "search", "plan", "line"}, True)
             check(f, "sorte connue (perturbation ou information)", n.get("kind") in {"disruption", "info"}, True)
             check(f, "titre et texte en français et en anglais",
                   all((n.get(k) or {}).get(l, "").strip() for k in ("title", "body") for l in ("fr", "en")), True)
@@ -474,10 +474,17 @@ def app_settings() -> None:
             check("app (licences)", f"{c['id']} : notice livrée", (lic / c["notice"]).exists(), True)
     check("app (licences)", "police déclarée", [c["id"] for c in doc["components"] if c["kind"] == "font"], ["source-sans-3"])
     legal = ET.parse(res / "values/legal.xml").getroot()
+    legal_en = {e.get("name"): e.text for e in ET.parse(res / "values-en/legal.xml").getroot()}
     for e in legal:
-        check("app (mentions)", f"{e.get('name')} : non traduisible", e.get("translatable"), "false")
+        # Le nom de l'éditeur a sa version anglaise (2 décembre 2026) ; les autres champs valent pour les deux langues.
+        if e.get("name") in legal_en:
+            check("app (mentions)", f"{e.get('name')} : traduit en anglais", bool((legal_en[e.get("name")] or "").strip()), True)
+        else:
+            check("app (mentions)", f"{e.get('name')} : non traduisible", e.get("translatable"), "false")
         if "À compléter" in (e.text or ""):
             notes.append(f"mentions légales : {e.get('name')} (res/values/legal.xml)")
+        elif not (e.text or "").strip():
+            notes.append(f"mentions légales : {e.get('name')} vide, à renseigner (res/values/legal.xml)")
 
 
 # Tarifs lus par l'onglet Titres (TicketsScreen) : titre → variantes attendues.
@@ -545,6 +552,8 @@ def app_simulation() -> None:
                   [k for k in ("days", "from", "to") if k in ph["headways"][-1]], [])
             check(f, f"{pid} : mise en service AAAA, AAAA-MM, AAAA-MM-JJ, AAAA-saison ou AAAA-end",
                   bool(re.match(r"^\d{4}(-\d{2}(-\d{2})?|-(spring|summer|autumn|winter|end))?$", ph["opening"])), True)
+            check(f, f"{pid} : certitude de la date (announced ou to_confirm)",
+                  ph.get("opening_status", "announced") in {"announced", "to_confirm"}, True)
             check(f, f"{pid} : gares d'ancrage IDFM", all(st.get("stop_area") is None or st["stop_area"].startswith("IDFM:")
                                                            for st in ph["stations"]), True)
             opening = ph["opening"]
