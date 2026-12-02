@@ -80,7 +80,7 @@
         "long_name": "B",
         "route_type": 2,
         "network": "RER",
-        "color": "#5091CB",
+        "color": "#3C91DC",
         "text_color": "#FFFFFF"
       },
       "state": "active",
@@ -232,7 +232,7 @@
         "long_name": "ORLYVAL",
         "route_type": 0,
         "network": "RATP",
-        "color": "#5EC5ED",
+        "color": "#3C91DC",
         "text_color": "#FFFFFF"
       },
       "state": "active",
@@ -262,7 +262,7 @@
         "long_name": "C",
         "route_type": 2,
         "network": "RER",
-        "color": "#FFCC30",
+        "color": "#FFBE00",
         "text_color": "#000000"
       },
       "state": "active",
@@ -415,7 +415,7 @@
         "long_name": "351",
         "route_type": 3,
         "network": "Express Roissy",
-        "color": "#F1C232",
+        "color": "#FFBE00",
         "text_color": "#000000"
       },
       "state": "active",
@@ -447,7 +447,7 @@
         "long_name": "350",
         "route_type": 3,
         "network": "Express Roissy",
-        "color": "#662D91",
+        "color": "#640082",
         "text_color": "#FFFFFF"
       },
       "state": "active",
@@ -959,7 +959,7 @@
         "long_name": "607",
         "route_type": 3,
         "network": "Terres d'Envol",
-        "color": "#F28E43",
+        "color": "#FF5A00",
         "text_color": "#000000"
       },
       "state": "active",
@@ -989,7 +989,7 @@
         "long_name": "609",
         "route_type": 3,
         "network": "Terres d'Envol",
-        "color": "#C04191",
+        "color": "#A0006E",
         "text_color": "#FFFFFF"
       },
       "state": "active",
@@ -1019,7 +1019,7 @@
         "long_name": "610",
         "route_type": 3,
         "network": "Terres d'Envol",
-        "color": "#CEADD2",
+        "color": "#D282BE",
         "text_color": "#000000"
       },
       "state": "active",
@@ -1049,8 +1049,8 @@
         "long_name": "703",
         "route_type": 3,
         "network": "Terres d'Envol",
-        "color": "#3BB2FF",
-        "text_color": "#000000"
+        "color": "#0055C8",
+        "text_color": "#FFFFFF"
       },
       "state": "active",
       "future": null,
@@ -1379,7 +1379,7 @@
         "long_name": "T'bus 1",
         "route_type": 3,
         "network": "Terres d'Envol",
-        "color": "#E3051B",
+        "color": "#FF1400",
         "text_color": "#FFFFFF"
       },
       "state": "active",
