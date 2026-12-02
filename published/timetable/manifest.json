@@ -1,14 +1,14 @@
 {
   "schema": "airport-connect/timetable-manifest@1",
   "db_schema_version": 4,
-  "version": "20261202-63a60473f322",
-  "generated_at": "2026-12-02T13:25:19+00:00",
+  "version": "20261202-d2e0a97c88c7",
+  "generated_at": "2026-12-02T14:22:58+00:00",
   "source": {
     "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
     "sha256": "41a6f8d7054ffe54ec5a7f74880fc11d60362d1c2045ea74a3d47006da5c14fb"
   },
   "inputs": {
-    "sha256": "eb9161444748e5421dfe63c3dd3993023053f480c388e3a66b5940a222530a61"
+    "sha256": "e4a844643eec6e4f355855787871656f45192ca6bbcd613d1b61eb20ca815243"
   },
   "validity": {
     "start": "2026-12-02",
@@ -17,13 +17,13 @@
     "first_service_date": "2026-11-29"
   },
   "file": {
-    "name": "timetable-20261202-63a60473f322.sqlite.gz",
-    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261202-63a60473f322/timetable-20261202-63a60473f322.sqlite.gz",
+    "name": "timetable-20261202-d2e0a97c88c7.sqlite.gz",
+    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261202-d2e0a97c88c7/timetable-20261202-d2e0a97c88c7.sqlite.gz",
     "encoding": "gzip",
-    "bytes_gzip": 4829089,
-    "sha256_gzip": "9ac7de793184ea2cf8e1cdb6d1358ca0d60685d25e6ab9cbf59ef47d2b166b64",
+    "bytes_gzip": 4829027,
+    "sha256_gzip": "4423108acb296eba72a8482ef831966f493f3c6a2fd49e3188be5b6f11d793d5",
     "bytes": 13144064,
-    "sha256": "63a60473f322e5fd050701baea4ed672f7d701f4f758144822d279d1fe868b68"
+    "sha256": "d2e0a97c88c7ee3047c5be739d3cdb24099c8d2bfda234cc6fb9e4bccf1b8d91"
   },
   "counts": {
     "lines_active": 48,
