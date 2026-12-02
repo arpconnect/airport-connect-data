@@ -101,6 +101,18 @@
     "decided_on": "2026-12-02"},
    {"stop": "IDFM:427100", "gtfs_name": "Gare de Brétigny Place", "name": "Gare de Brétigny",
     "reason": "Nom de l'arrêt du N131 à Brétigny : « Gare de Brétigny », sans « Place » (demande de Julien du 2 décembre 2026).",
+    "decided_on": "2026-12-02"},
+   {"stop": "IDFM:14546", "gtfs_name": "André Citroën Visiteurs", "name": "André Citroën - Visiteurs",
+    "reason": "Graphie de l'arrêt de la 350 : « André Citroën - Visiteurs », comme « André Citroën - Centre de Production » (demande de Julien du 2 décembre 2026).",
+    "decided_on": "2026-12-02"},
+   {"stop": "IDFM:14547", "gtfs_name": "André Citroën Visiteurs", "name": "André Citroën - Visiteurs",
+    "reason": "Graphie de l'arrêt de la 350 : « André Citroën - Visiteurs », comme « André Citroën - Centre de Production » (demande de Julien du 2 décembre 2026).",
+    "decided_on": "2026-12-02"},
+   {"stop": "IDFM:72784", "gtfs_name": "André Citroën Visiteurs", "name": "André Citroën - Visiteurs",
+    "reason": "Graphie de l'arrêt de la 350 : « André Citroën - Visiteurs », comme « André Citroën - Centre de Production » (demande de Julien du 2 décembre 2026).",
+    "decided_on": "2026-12-02"},
+   {"stop": "IDFM:39864", "gtfs_name": "Gare de Corbeil-Essonnes Henri Barbusse", "name": "Gare de Corbeil-Essonnes",
+    "reason": "Nom de l'arrêt du N139 à Corbeil-Essonnes : « Gare de Corbeil-Essonnes », sans « Henri Barbusse » (demande de Julien du 2 décembre 2026).",
     "decided_on": "2026-12-02"}
   ]
  },
