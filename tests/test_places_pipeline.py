@@ -53,7 +53,7 @@ def _csv(rows: list) -> str:
     return out.getvalue()
 
 
-def make_gtfs(path: Path, with_transfers: bool = True) -> None:
+def make_gtfs(path: Path, with_transfers: bool = True, removed: tuple = ()) -> None:
     """Ligne X (ville → aéroport, et retour) et ligne Y (ville → banlieue, sans aéroport), un jour de service."""
     stops = [
         {"stop_id": "ZC", "stop_name": "Gare Centrale", "stop_lat": "48.88", "stop_lon": "2.35", "location_type": "1", "parent_station": ""},
@@ -92,7 +92,7 @@ def make_gtfs(path: Path, with_transfers: bool = True) -> None:
         z.writestr("stop_times.txt", _csv(times))
         z.writestr("calendar.txt", _csv([{"service_id": "S", "monday": "1", "tuesday": "1", "wednesday": "1", "thursday": "1",
                                           "friday": "1", "saturday": "1", "sunday": "1", "start_date": "20260701", "end_date": "20260710"}]))
-        z.writestr("calendar_dates.txt", "service_id,date,exception_type\n")
+        z.writestr("calendar_dates.txt", "service_id,date,exception_type\n" + "".join(f"S,{d},2\n" for d in removed))
         if with_transfers:
             z.writestr("transfers.txt", _csv([
                 {"from_stop_id": "C1", "to_stop_id": "B1", "transfer_type": "2", "min_transfer_time": "300"},
@@ -168,6 +168,17 @@ def main() -> int:
         errs, warns, got = stop_name(p, "fix")
         check("nom corrigé : appliqué tant que le GTFS garde l'ancien nom", (errs, got, [w for w in warns if w.startswith("stop_name")]),
               ([], "Aérogare", []))
+        # Une zone d'arrêt se corrige de la même façon (24 novembre 2026, zones du CDGVal) ; ses quais gardent leur nom.
+        pz = copy.deepcopy(p)
+        pz["stop_name_overrides"]["stops"] = [{"stop": "ZA", "gtfs_name": "Aéroport Terminal", "name": "Aérogare centrale",
+                                               "reason": "essai", "decided_on": "2026-11-24"}]
+        dbz, errs, warns = build(tmp, gtfs, pz, "fixzone")
+        conz = sqlite3.connect(dbz)
+        check("nom corrigé : zone d'arrêt",
+              (errs, conz.execute("SELECT name FROM stop_area WHERE gtfs_id = 'ZA'").fetchone()[0],
+               conz.execute("SELECT name FROM stop_point WHERE gtfs_id = 'A1'").fetchone()[0]),
+              ([], "Aérogare centrale", "Aéroport Terminal"))
+        conz.close()
         p["stop_name_overrides"]["stops"][0]["gtfs_name"] = "Ancien nom"
         errs, warns, got = stop_name(p, "fixstale")
         check("nom corrigé : IDFM a changé le nom, son nom reprend la main, alerte", (errs, got, "stop_name_override_stale" in warns),
@@ -175,6 +186,15 @@ def main() -> int:
         p["stop_name_overrides"]["stops"][0]["stop"] = "INCONNU"
         errs, warns, got = stop_name(p, "fixmissing")
         check("nom corrigé : quai disparu, alerte sans bloquer", (errs, "stop_name_override_missing" in warns), ([], True))
+
+        # Ligne à venir dont le code C arrive dans le GTFS : signalée, sans bloquer (R-131).
+        lines_future = copy.deepcopy(LINES)
+        lines_future["lines"].append({**line("METRO_X", "R?", ["ROISSY"]), "idfm_route_id": None, "gtfs": None, "state": "future", "expected_route_id": "RZ", "future": {"opening": "2026-12", "source": "test"}})
+        report = bt.Report()
+        bt.build_db(tmp / "future.sqlite", gtfs, lines_future, PLACES, ADJ, report, None)
+        check("ligne à venir publiée dans le GTFS : signalée",
+              [(w["code"], w["detail"]["line"]) for w in report.warnings if w["code"] == "future_line_published"],
+              [("future_line_published", "METRO_X")])
 
         # Messages d'information (R-108) : publiés dans meta tant qu'ils ne sont pas terminés ; mal formés, ils bloquent.
         notice = {"id": "n1", "sectors": ["ROISSY"], "screens": ["home", "plan"], "title": {"fr": "Titre", "en": "Title"},
@@ -185,7 +205,10 @@ def main() -> int:
         conn = sqlite3.connect(dbn)
         row = conn.execute("SELECT value FROM meta WHERE key = 'notices'").fetchone()
         conn.close()
-        check("messages : publiés sans ceux déjà terminés", (errs, [n["id"] for n in json.loads(row[0])]), ([], ["n1"]))
+        check("messages : publiés sans ceux déjà terminés, sorte « info » par défaut",
+              (errs, [(n["id"], n["kind"]) for n in json.loads(row[0])]), ([], [("n1", "info")]))
+        p["_notices"] = [dict(notice, kind="alerte")]
+        check("message de sorte inconnue : erreur", build(tmp, gtfs, p, "noticekind")[1], ["notice_invalid"])
         p["_notices"] = [dict(notice, screens=["partout"])]
         check("message mal formé : erreur", build(tmp, gtfs, p, "noticebad")[1], ["notice_invalid"])
         p["_notices"] = [dict(notice, end="2026-06-01T00:00")]
@@ -231,10 +254,35 @@ def main() -> int:
               g, [("BUS_X", "sector:ROISSY", "Aéroport Terminal", "ok"), ("BUS_Y", "sector:ROISSY", "", "no_data")])
         tt.con.close()
 
-        # Début de validité borné au jour de la construction ; jour de service de la veille non couvert (R-153)
+        # Début de validité : la veille du jour de construction quand le GTFS la couvre entièrement (révision du
+        # 2 décembre 2026 : une base construite après minuit couvre la nuit en cours), sinon le jour de construction.
         p = copy.deepcopy(PLACES)
         p["places"][0]["boarding"].append({"line": "BUS_Z", "stop_area": "ZC", "name": "Gare Centrale"})
-        db, errors, warns = build(tmp, gtfs, p, "clip", today=date(2026, 7, 3))
+        db, errors, warns = build(tmp, gtfs, p, "full", today=date(2026, 7, 3))
+        con = sqlite3.connect(db)
+        meta = dict(con.execute("SELECT key, value FROM meta"))
+        con.close()
+        check("veille complète : validité depuis la veille", (meta["base_date"], meta["validity_start"]), ("2026-07-01", "2026-07-02"))
+        tt = Timetable(str(db))
+        g = [x for x in tt.place_departures("paris", datetime(2026, 7, 3, 0, 30, tzinfo=PARIS)) if x.line == "BUS_Z"][0]
+        check("veille complète, 00:30 : passages de la nuit, pas d'horaires incomplets",
+              (g.board.status, g.board.incomplete, [datetime.fromtimestamp(q.epoch, PARIS).strftime("%H:%M") for q in g.board.passages][:1]),
+              ("ok", False, ["00:40"]))
+        tt.con.close()
+        check("veille complète : test direct", bt.previous_day_complete(date(2026, 7, 2), {"t": {"route_id": "RZ", "service_id": "S"}},
+                                                                         {"S": {date(2026, 7, 2), date(2026, 7, 9)}},
+                                                                         {"lines": [{"idfm_route_id": "RZ", "app_type": "BUS", "state": "active"}]},
+                                                                         date(2026, 7, 10)), True)
+        check("veille avec les seuls trains : partielle", bt.previous_day_complete(date(2026, 7, 2), {"t": {"route_id": "RB", "service_id": "S"}},
+                                                                                   {"S": {date(2026, 7, 2), date(2026, 7, 9)}},
+                                                                                   {"lines": [{"idfm_route_id": "RB", "app_type": "TRAIN", "state": "active"}]},
+                                                                                   date(2026, 7, 10)), False)
+
+        # Veille partielle (aucun trajet ce jour-là) : validité bornée au jour de la construction ; jour de service de la
+        # veille non couvert (R-153).
+        gtfs_partial = tmp / "gtfs_partial.zip"
+        make_gtfs(gtfs_partial, removed=("20260702",))
+        db, errors, warns = build(tmp, gtfs_partial, p, "clip", today=date(2026, 7, 3))
         con = sqlite3.connect(db)
         meta = dict(con.execute("SELECT key, value FROM meta"))
         con.close()

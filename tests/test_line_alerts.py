@@ -106,6 +106,13 @@ check("refermée : un commentaire puis la fermeture de l'issue n° 1", [(m, u.rs
       [("POST", "1/comments"), ("PATCH", "1")])
 check("refermée : état « closed »", api.created[-1].get("state"), "closed")
 api = FakeApi(bodies)
+# 4 bis. Ligne à venir publiée dans le GTFS : une alerte qui dit comment la basculer
+pub = {"errors": [], "warnings": [{"code": "future_line_published", "detail": {
+    "line": "METRO_18", "route_id": "IDFM:C02833", "short_name": "18", "long_name": "18", "color": "00A092", "trips": 1200}}]}
+got4 = la.alerts([pub])
+check("ligne à venir publiée : une alerte", [a["key"] for a in got4], ["future_line_published:METRO_18"])
+check("ligne à venir publiée : marche à suivre", all(x in got4[0]["body"] for x in ("IDFM:C02833", "idfm_route_id", "active")), True)
+
 # 5. Nom d'arrêt corrigé : IDFM a changé le nom ; refermée d'elle-même une fois la correction retirée
 stale = {"errors": [], "warnings": [{"code": "stop_name_override_stale", "detail": {
     "stop": "IDFM:34198", "line": "IDFM:34198", "expected": "CDG T1 - RoissyBus (Niveau Arrivées - Porte 32)",
