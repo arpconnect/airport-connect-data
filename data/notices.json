@@ -6,7 +6,7 @@
    "id": "roissy-terminaux-2027-avant",
    "kind": "info",
    "sectors": ["ROISSY"],
-   "screens": ["home", "search", "plan", "line"],
+   "screens": ["search", "plan", "line"],
    "title": {"fr": "Modification des terminaux", "en": "Terminal changes"},
    "body": {
     "fr": "À compter du 16 mars 2027, les terminaux de l'aéroport changent de nom : 2A et 2C deviennent le Terminal 3, 2B et 2D le 4, 2E le 5, 2F le 6, 2G le 7, et le Terminal 3 (Roissypôle) devient le 2. Les modifications sont déjà disponibles dans l'application.",
@@ -21,7 +21,7 @@
    "id": "roissy-terminaux-2027-apres",
    "kind": "info",
    "sectors": ["ROISSY"],
-   "screens": ["home", "search", "plan", "line"],
+   "screens": ["search", "plan", "line"],
    "title": {"fr": "Modification des terminaux", "en": "Terminal changes"},
    "body": {
     "fr": "Depuis le 16 mars 2027, les terminaux de l'aéroport sont désormais numérotés de 1 à 7. Plus d'informations sur les pages associées.",

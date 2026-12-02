@@ -204,7 +204,7 @@ def main() -> int:
               [("future_line_published", "METRO_X")])
 
         # Messages d'information (R-108) : publiés dans meta tant qu'ils ne sont pas terminés ; mal formés, ils bloquent.
-        notice = {"id": "n1", "sectors": ["ROISSY"], "screens": ["home", "plan"], "title": {"fr": "Titre", "en": "Title"},
+        notice = {"id": "n1", "sectors": ["ROISSY"], "screens": ["search", "plan"], "title": {"fr": "Titre", "en": "Title"},
                   "body": {"fr": "Texte", "en": "Text"}, "start": "2026-07-01T00:00", "end": "2026-07-31T23:59"}
         p = copy.deepcopy(PLACES)
         p["_notices"] = [notice, dict(notice, id="old", end="2026-06-30T23:59", start="2026-06-01T00:00")]

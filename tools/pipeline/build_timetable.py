@@ -98,7 +98,7 @@ def load_inputs(data_dir: Path):
     return lines, places, adjustments
 
 
-NOTICE_SCREENS = {"home", "search", "plan", "line"}
+NOTICE_SCREENS = {"search", "plan", "line"}   # R-108 : plus d'écran « home » depuis le 2 décembre 2026
 NOTICE_SECTORS = {"ROISSY", "ORLY", "BOURGET"}
 # Sorte d'un message (R-108) : « disruption » (perturbation : le bandeau s'appelle « Perturbations ») ou « info ».
 NOTICE_KINDS = {"disruption", "info"}
