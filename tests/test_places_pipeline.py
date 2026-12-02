@@ -24,7 +24,7 @@ import sqlite3
 import sys
 import tempfile
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -53,8 +53,11 @@ def _csv(rows: list) -> str:
     return out.getvalue()
 
 
-def make_gtfs(path: Path, with_transfers: bool = True, removed: tuple = ()) -> None:
-    """Ligne X (ville → aéroport, et retour) et ligne Y (ville → banlieue, sans aéroport), un jour de service."""
+def make_gtfs(path: Path, with_transfers: bool = True, removed: tuple = (), end: str = "20260710",
+              route_removed: dict | None = None) -> None:
+    """Ligne X (ville → aéroport, et retour) et ligne Y (ville → banlieue, sans aéroport), tous les jours du 1er juillet
+    2026 à [end]. [removed] retire des jours à toutes les lignes, [route_removed] à une seule (route_id → dates)."""
+    route_removed = route_removed or {}
     stops = [
         {"stop_id": "ZC", "stop_name": "Gare Centrale", "stop_lat": "48.88", "stop_lon": "2.35", "location_type": "1", "parent_station": ""},
         {"stop_id": "C1", "stop_name": "Gare Centrale", "stop_lat": "48.88", "stop_lon": "2.35", "location_type": "0", "parent_station": "ZC"},
@@ -68,7 +71,7 @@ def make_gtfs(path: Path, with_transfers: bool = True, removed: tuple = ()) -> N
     trips, times = [], []
 
     def trip(tid, route, direction, headsign, calls):
-        trips.append({"route_id": route, "service_id": "S", "trip_id": tid, "trip_headsign": headsign, "direction_id": direction})
+        trips.append({"route_id": route, "service_id": f"S_{route}" if route in route_removed else "S", "trip_id": tid, "trip_headsign": headsign, "direction_id": direction})
         for i, (sp, t) in enumerate(calls):
             times.append({"trip_id": tid, "arrival_time": t, "departure_time": t, "stop_id": sp, "stop_sequence": str(i + 1),
                           "pickup_type": "1" if i == len(calls) - 1 else "0", "drop_off_type": "1" if i == 0 else "0"})
@@ -90,9 +93,13 @@ def make_gtfs(path: Path, with_transfers: bool = True, removed: tuple = ()) -> N
         z.writestr("stops.txt", _csv(stops))
         z.writestr("trips.txt", _csv(trips))
         z.writestr("stop_times.txt", _csv(times))
-        z.writestr("calendar.txt", _csv([{"service_id": "S", "monday": "1", "tuesday": "1", "wednesday": "1", "thursday": "1",
-                                          "friday": "1", "saturday": "1", "sunday": "1", "start_date": "20260701", "end_date": "20260710"}]))
-        z.writestr("calendar_dates.txt", "service_id,date,exception_type\n" + "".join(f"S,{d},2\n" for d in removed))
+        services = ["S"] + [f"S_{r}" for r in sorted(route_removed)]
+        z.writestr("calendar.txt", _csv([{"service_id": sid, "monday": "1", "tuesday": "1", "wednesday": "1", "thursday": "1",
+                                          "friday": "1", "saturday": "1", "sunday": "1", "start_date": "20260701", "end_date": end}
+                                         for sid in services]))
+        exceptions = [(sid, d) for sid in services for d in removed] + \
+                     [(f"S_{r}", d) for r, days in sorted(route_removed.items()) for d in days]
+        z.writestr("calendar_dates.txt", "service_id,date,exception_type\n" + "".join(f"{sid},{d},2\n" for sid, d in exceptions))
         if with_transfers:
             z.writestr("transfers.txt", _csv([
                 {"from_stop_id": "C1", "to_stop_id": "B1", "transfer_type": "2", "min_transfer_time": "300"},
@@ -327,6 +334,68 @@ def main() -> int:
             check(name, errors, exp_errors)
             if exp_warn:
                 check(f"{name} ({exp_warn})", exp_warn in warns, True)
+
+        # Jours sans trajet (R-171, 2 décembre 2026) : fériés, type de jour, détection, puis blocage face à la base en ligne.
+        check("Pâques 2026 et 2027", (bt.easter(2026), bt.easter(2027)), (date(2026, 4, 5), date(2027, 3, 28)))
+        check("fériés 2027 : 11 jours, Ascension et lundi de Pentecôte compris",
+              (len(bt.public_holidays(2027)), date(2027, 5, 6) in bt.public_holidays(2027), date(2027, 5, 17) in bt.public_holidays(2027)),
+              (11, True, True))
+        check("type de jour : un férié compte comme un dimanche", (bt.day_kind(date(2026, 12, 25)), bt.day_kind(date(2026, 12, 24))), (6, 3))
+        dec = [date(2026, 12, 1) + timedelta(days=i) for i in range(30)]
+        weekdays = {d: 10 for d in dec if d.weekday() < 5 and d != date(2026, 12, 25)}
+        check("ligne de semaine : ni les week-ends ni Noël (un vendredi férié) ne sont des trous",
+              bt.missing_days(weekdays, dec[0], dec[-1]), [])
+        check("ligne de semaine : un mercredi sans trajet est un trou",
+              bt.missing_days({d: n for d, n in weekdays.items() if d != date(2026, 12, 9)}, dec[0], dec[-1]), [date(2026, 12, 9)])
+        daily = {d: 10 for d in dec if d != date(2026, 12, 25)}
+        check("ligne de tous les jours : Noël sans trajet est un trou (les dimanches roulent)",
+              bt.missing_days(daily, dec[0], dec[-1]), [date(2026, 12, 25)])
+        check("type de jour rare dans la période : pas de comparaison", bt.missing_days({date(2026, 12, 2): 5}, dec[0], dec[8]), [])
+
+        long_full, long_hole, long_today = tmp / "long-full.zip", tmp / "long-hole.zip", tmp / "long-today.zip"
+        make_gtfs(long_full, end="20260731")
+        make_gtfs(long_hole, end="20260731", route_removed={"RY": ("20260715",)})
+        make_gtfs(long_today, end="20260731", route_removed={"RY": ("20260703",)})
+
+        def run(gtfs_zip, name):
+            report = bt.Report()
+            result = bt.build_db(tmp / f"{name}.sqlite", gtfs_zip, LINES, PLACES, ADJ, report, date(2026, 7, 3))
+            return report, result
+
+        rep, full = run(long_full, "long-full")
+        check("GTFS complet : aucun jour sans trajet", [w for w in rep.warnings if w["code"] == "line_days_missing"], [])
+        check("manifeste : trajets par ligne des 8 premiers jours, depuis le jour de la construction",
+              (sorted(full["counts"]["trips_by_day"])[0], len(full["counts"]["trips_by_day"]),
+               full["counts"]["trips_by_day"]["2026-07-03"]), ("2026-07-03", 8, {"BUS_X": 3, "BUS_Y": 1, "BUS_Z": 3}))
+        rep, hole = run(long_hole, "long-hole")
+        check("trou le 15 juillet : alerte sans bloquer",
+              ([w["detail"] for w in rep.warnings if w["code"] == "line_days_missing"], [e["code"] for e in rep.errors]),
+              ([{"line": "BUS_Y", "dates": ["2026-07-15"]}], []))
+        active = {"BUS_X", "BUS_Y", "BUS_Z"}
+        r = bt.Report()
+        bt.compare_previous({"counts": full["counts"]}, hole["counts"], r, active, date(2026, 7, 3))
+        check("trou au-delà de demain : la publication n'est pas bloquée", r.errors, [])
+        rep, now = run(long_today, "long-today")
+        check("trou aujourd'hui : signalé", [w["detail"]["dates"] for w in rep.warnings if w["code"] == "line_days_missing"],
+              [["2026-07-03"]])
+        r = bt.Report()
+        bt.compare_previous({"counts": full["counts"]}, now["counts"], r, active, date(2026, 7, 3))
+        check("trou aujourd'hui, la base en ligne a des trajets : publication bloquée", r.errors,
+              [{"code": "line_day_missing", "detail": {"line": "BUS_Y", "date": "2026-07-03", "trips_before": 1}}])
+        r = bt.Report()
+        bt.compare_previous({"counts": full["counts"]}, now["counts"], r, active, date(2026, 7, 2))
+        check("trou demain : publication bloquée", [e["detail"]["date"] for e in r.errors], ["2026-07-03"])
+        r = bt.Report()
+        bt.compare_previous({"counts": now["counts"]}, now["counts"], r, active, date(2026, 7, 3))
+        check("trou déjà dans la base en ligne : rien à garder, pas de blocage", r.errors, [])
+        r = bt.Report()
+        bt.compare_previous({"counts": full["counts"]}, now["counts"], r, {"BUS_X", "BUS_Z"}, date(2026, 7, 3))
+        check("ligne retirée du référentiel : pas de blocage", r.errors, [])
+        r = bt.Report()
+        prev = copy.deepcopy(full["counts"])
+        prev.pop("trips_by_day")
+        bt.compare_previous({"counts": prev}, now["counts"], r, active, date(2026, 7, 3))
+        check("manifeste précédent sans relevé jour par jour : pas de comparaison", r.errors, [])
 
         # GTFS sans transfers.txt : publication possible, alerte, table vide (R-119).
         bare = tmp / "sans-correspondances.zip"

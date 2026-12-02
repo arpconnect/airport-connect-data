@@ -15,11 +15,13 @@ Motifs lus dans les rapports des traitements quotidiens :
   - `route_renamed` : le numéro de la ligne a changé dans le GTFS ;
   - `route_renumbering_announced` : IDFM annonce le futur numéro dans le nom long (« EX 100 (future 700) ») ;
   - `line_service_ends` : la ligne s'arrête 7 jours ou plus avant les autres lignes de son transporteur ;
+  - `line_day_missing` (erreur) : la ligne n'a plus aucun trajet aujourd'hui ou demain, alors que la base en ligne en a ;
+  - `line_days_missing` : la ligne n'a aucun trajet certains jours où elle roule d'ordinaire ;
 - catalogue des plans (`fetch_plans.py`) : `line_name_differs`, le référentiel IDFM nomme la ligne autrement.
 
-Une alerte `line_service_ends` se referme d'elle-même, avec un commentaire, dès qu'une base construite jusqu'au bout
-ne la signale plus (le transporteur a publié la suite des horaires) ; les autres motifs demandent une décision et
-restent ouverts jusqu'à ce qu'une personne les ferme.
+Les alertes `line_service_ends`, `line_day_missing` et `line_days_missing` se referment d'elles-mêmes, avec un
+commentaire, dès qu'une base construite jusqu'au bout ne les signale plus (horaires publiés, GTFS corrigé ou jour
+passé) ; les autres motifs demandent une décision et restent ouverts jusqu'à ce qu'une personne les ferme.
 
 Panne de la chaîne (10 novembre 2026) : `--pipeline NOM --status failure|success [--run-url URL]`, dernière étape de
 chaque traitement quotidien, ouvre une issue « Publication en panne » au premier échec (une seule tant qu'elle reste
@@ -59,6 +61,8 @@ def alerts(reports: list) -> list:
         out.setdefault(key, {"key": key, "line": line, "code": code, "title": title, "body": body})
 
     for rep in reports:
+        # Une ligne bloquée pour un jour sans trajet (erreur) n'ouvre pas en plus l'alerte des jours sans trajet.
+        blocked = {_line(e.get("detail")) for e in rep.get("errors", []) if e.get("code") == "line_day_missing"}
         for e in rep.get("errors", []):
             line, d = _line(e.get("detail")), e.get("detail")
             if not line:
@@ -72,6 +76,13 @@ def alerts(reports: list) -> list:
                 add("line_without_trips", line, f"Ligne {line} : plus aucun trajet dans le GTFS d'IDFM",
                     "Le code C existe encore, mais aucun trajet n'est publié : ligne suspendue ou supprimée. La "
                     "publication de la base est bloquée jusqu'à la mise à jour de `data/lines.json`.")
+            elif e["code"] == "line_day_missing":
+                add("line_day_missing", line, f"Ligne {line} : aucun trajet le {d.get('date')} dans le GTFS d'IDFM",
+                    f"Le GTFS du jour ne contient aucun trajet de la ligne le {d.get('date')}, alors que la base en ligne "
+                    f"en a {d.get('trips_before')}. La publication est bloquée : l'application garde la base en ligne "
+                    "plutôt que d'afficher « Horaires indisponibles ». Vérifier sur le site d'IDFM s'il s'agit d'une "
+                    "interruption annoncée (travaux, grève). L'alerte se referme d'elle-même dès qu'une base construite "
+                    "ne signale plus le trou : GTFS corrigé, ou jour passé.")
         for w in rep.get("warnings", []):
             d = w.get("detail")
             line = _line(d)
@@ -107,6 +118,16 @@ def alerts(reports: list) -> list:
                     f"Le dernier trajet publié de la ligne est le {d.get('last_service_date')}, alors que son transporteur "
                     f"({d.get('operator')}) publie des trajets jusqu'au {d.get('operator_last_date')} : suppression ou "
                     "remplacement probable. Vérifier l'annonce d'IDFM avant de retirer ou de remplacer la ligne.")
+            elif w["code"] == "line_days_missing" and line not in blocked:
+                dates = d.get("dates") or []
+                more = f" et {len(dates) - 1} autre(s) jour(s)" if len(dates) > 1 else ""
+                add("line_days_missing", line, f"Ligne {line} : aucun trajet le {dates[0] if dates else '?'}{more}",
+                    f"Le GTFS du jour ne contient aucun trajet de la ligne le(s) {', '.join(dates)}, alors qu'elle roule "
+                    "d'ordinaire ces jours-là (même jour de la semaine ; un férié compte comme un dimanche). "
+                    "L'application y affichera « Horaires indisponibles ». Vérifier sur le site d'IDFM s'il s'agit d'une "
+                    "interruption annoncée (travaux, grève) ou de données incomplètes. Si le trou touche aujourd'hui ou "
+                    "demain alors que la base en ligne a des trajets, la publication est bloquée (alerte distincte). "
+                    "L'alerte se referme d'elle-même dès qu'une base construite ne signale plus de trou.")
             elif w["code"] == "line_name_differs":
                 add("line_name_differs", line,
                     f"Ligne {line} : le référentiel IDFM la nomme « {d.get('idfm_referential')} »",
@@ -193,6 +214,10 @@ def pipeline_status(name: str, status: str, run_url: str, gh: GitHub) -> str:
 CLOSE_COMMENTS = {
     "line_service_ends:": "La base d'horaires du jour ne signale plus cette fin de service : le transporteur a publié la "
                           "suite des horaires de la ligne. Alerte refermée automatiquement.",
+    "line_day_missing:": "Le GTFS du jour contient de nouveau des trajets de la ligne, ou le jour concerné est passé : "
+                         "la publication a repris. Alerte refermée automatiquement.",
+    "line_days_missing:": "La base d'horaires du jour ne signale plus de jour sans trajet pour cette ligne (GTFS "
+                          "complété, ou jours passés). Alerte refermée automatiquement.",
     "stop_name_override_stale:": "La correction de nom de cet arrêt a été retirée ou adaptée : la base d'horaires du jour "
                                  "ne la signale plus. Alerte refermée automatiquement.",
     "stop_name_override_missing:": "La correction de nom de cet arrêt a été retirée : la base d'horaires du jour ne la "
@@ -209,6 +234,9 @@ def resolve(found: list, reports: list, gh: GitHub) -> list:
     if not any(r.get("built") for r in reports):
         return []
     current = {a["key"] for a in found}
+    # Une ligne bloquée pour un jour sans trajet garde son alerte des jours sans trajet ouverte (voir alerts).
+    current |= {f"line_days_missing:{_line(e.get('detail'))}" for r in reports for e in r.get("errors", [])
+                if e.get("code") == "line_day_missing"}
     closed = []
     for key, number in sorted(gh.open_issues().items()):
         if key.startswith(AUTO_CLOSE) and key not in current:

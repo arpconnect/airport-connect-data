@@ -44,6 +44,8 @@ MAX_WINDOW_DAYS = 62            # bits utilisables dans un INTEGER SQLite signé
 MIN_REMAINING_DAYS_WARN = 14    # alerte si la validité restante est plus courte
 MAX_TRIP_LOSS_RATIO = 0.5       # une ligne qui perd plus de la moitié de ses trajets du jour le plus chargé bloque la publication
 SERVICE_END_WARN_DAYS = 7       # D-5 : une ligne qui s'arrête 7 jours ou plus avant son transporteur annonce sa fin
+DAY_CHECK_DAYS = 2              # R-171 : jours contrôlés trajet par trajet face à la base en ligne (aujourd'hui, demain)
+DAY_COUNTS_DAYS = 8             # R-171 : jours dont le manifeste garde les trajets de chaque ligne, pour la base suivante
 FUTURE_NAME = re.compile(r"\(\s*futur(?:e)?\s+([^()]+?)\s*\)", re.I)   # « (future 700) » dans route_long_name
 SOURCE_URL = "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip"
 TIMEZONE = "Europe/Paris"
@@ -224,6 +226,48 @@ def active_dates(sid: str, cal: dict, cald: dict) -> set:
     return out
 
 
+def easter(year: int) -> date:
+    """Dimanche de Pâques du calendrier grégorien (algorithme anonyme de Meeus, Jones et Butcher)."""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = divmod(b, 4)
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month, day = divmod(h + l - 7 * m + 114, 31)
+    return date(year, month, day + 1)
+
+
+def public_holidays(year: int) -> set:
+    """Les 11 jours fériés de France métropolitaine (hors Alsace-Moselle) : 1er janvier, lundi de Pâques, 1er et 8 mai,
+    Ascension, lundi de Pentecôte, 14 juillet, 15 août, 1er et 11 novembre, 25 décembre."""
+    e = easter(year)
+    fixed = {date(year, m, d) for m, d in ((1, 1), (5, 1), (5, 8), (7, 14), (8, 15), (11, 1), (11, 11), (12, 25))}
+    return fixed | {e + timedelta(days=1), e + timedelta(days=39), e + timedelta(days=50)}
+
+
+def day_kind(d: date) -> int:
+    """Type de jour pour comparer les dessertes : jour de la semaine (0 = lundi), un férié compte comme un dimanche."""
+    return 6 if d in public_holidays(d.year) else d.weekday()
+
+
+def missing_days(per_day: dict, first: date, last: date) -> list:
+    """Jours de [first, last] sans aucun trajet alors que la ligne roule d'ordinaire ce type de jour (R-171) : sur les
+    autres jours du même type de la période, elle roule au moins deux fois, et au moins un jour sur deux. Une ligne
+    qui ne roule jamais un type de jour (le dimanche, par exemple) n'a donc pas de trou ce jour-là."""
+    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    out = []
+    for d in days:
+        if per_day.get(d):
+            continue
+        same = [x for x in days if x != d and day_kind(x) == day_kind(d)]
+        running = sum(1 for x in same if per_day.get(x))
+        if running >= 2 and 2 * running >= len(same):
+            out.append(d)
+    return out
+
+
 def previous_day_complete(day: date, trips: dict, svc_dates: dict, lines_doc: dict, last: date) -> bool:
     """La veille du jour de construction est-elle complète dans le GTFS (R-22, révision du 2 décembre 2026) ? Les jours
     passés partiels n'ont que des trains SNCF (constat du 8 octobre 2026) : la veille est complète si les lignes autres
@@ -263,6 +307,7 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
         report.error("window_too_long", {"days": window, "max": MAX_WINDOW_DAYS})
         return {}
     start = min(max(base, today), last) if today else base
+    check_from = start              # premier jour contrôlé trajet par trajet (R-171) : la veille gardée ne l'est pas
     if today and start == today and start - timedelta(days=1) >= base and \
             previous_day_complete(start - timedelta(days=1), trips, svc_dates, lines_doc, last):
         start -= timedelta(days=1)
@@ -558,6 +603,14 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
             report.warn("line_service_ends", {"line": code, "last_service_date": day.isoformat(),
                                               "operator_last_date": horizon.isoformat(),
                                               "operator": agencies.get(r["agency_id"], r["agency_id"])})
+    # R-171 (2 décembre 2026) : jour sans trajet d'une ligne qui roule d'ordinaire ce type de jour, jusqu'à son dernier
+    # jour publié (au-delà, c'est une fin de service, D-5). Signalé ici ; compare_previous bloque la publication quand
+    # le trou touche aujourd'hui ou demain et que la base en ligne avait des trajets ce jour-là.
+    for code, days in sorted(trips_per_day.items()):
+        holes = missing_days(days, check_from, last_day[code]) if code in last_day and last_day[code] >= check_from else []
+        if holes:
+            report.warn("line_days_missing", {"line": code, "dates": [d.isoformat() for d in holes]})
+    stored = [check_from + timedelta(days=i) for i in range(DAY_COUNTS_DAYS)]
 
     return {
         "meta": meta, "window_days": (last - start).days + 1, "first_service_date": base.isoformat(),
@@ -570,6 +623,9 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
             "trips_per_line": dict(sorted(trips_per_line.items())),
             # Trajets du jour le plus chargé de chaque ligne : la mesure du garde-fou (compare_previous).
             "peak_day_trips_per_line": {code: max(days.values()) for code, days in sorted(trips_per_day.items())},
+            # Trajets de chaque ligne, jour par jour, sur les premiers jours de la base : la base suivante s'y compare (R-171).
+            "trips_by_day": {d.isoformat(): {code: days[d] for code, days in sorted(trips_per_day.items()) if days.get(d)}
+                             for d in stored},
         },
     }
 
@@ -688,7 +744,7 @@ def apply_adjustments(cur, adjustments: list, line_id: dict, area_id: dict, poin
     return written
 
 
-def compare_previous(prev_manifest: dict, counts: dict, report: Report, active: set) -> None:
+def compare_previous(prev_manifest: dict, counts: dict, report: Report, active: set, today: date | None = None) -> None:
     """Une ligne active dont le jour le plus chargé perd plus de la moitié de ses trajets bloque la publication ; une
     ligne retirée du référentiel (décision produit, par exemple D-3) est seulement signalée.
 
@@ -706,6 +762,18 @@ def compare_previous(prev_manifest: dict, counts: dict, report: Report, active: 
         now = counts["peak_day_trips_per_line"].get(code, 0)
         if before and (before - now) / before > MAX_TRIP_LOSS_RATIO:
             report.error("line_trip_drop", {"line": code, "peak_day_before": before, "peak_day_now": now})
+    # R-171 (2 décembre 2026) : une ligne qui n'a plus aucun trajet aujourd'hui ou demain, alors que la base en ligne en
+    # a, bloque la publication : l'application garde la base en ligne au lieu d'afficher « Horaires indisponibles ».
+    # Le blocage cesse de lui-même quand le GTFS est corrigé ou que le jour est passé. Sans relevé jour par jour dans le
+    # manifeste précédent (bases antérieures au 2 décembre 2026), rien n'est comparé.
+    if today is None:
+        return
+    before_days, now_days = prev_counts.get("trips_by_day", {}), counts.get("trips_by_day", {})
+    for i in range(DAY_CHECK_DAYS):
+        day = (today + timedelta(days=i)).isoformat()
+        for code, before in sorted(before_days.get(day, {}).items()):
+            if code in active and before and not now_days.get(day, {}).get(code):
+                report.error("line_day_missing", {"line": code, "date": day, "trips_before": before})
 
 
 def file_url(base_url: str, version: str, name: str) -> str:
@@ -765,7 +833,7 @@ def main() -> int:
                 report.warn("feed_short_validity", {"remaining_days": remaining})
             if args.previous_manifest and args.previous_manifest.exists():
                 compare_previous(json.loads(args.previous_manifest.read_text(encoding="utf-8")), result["counts"], report,
-                                 {l["id"] for l in lines_doc["lines"] if l["state"] == "active"})
+                                 {l["id"] for l in lines_doc["lines"] if l["state"] == "active"}, today)
 
             raw = db_path.read_bytes()
             db_sha = hashlib.sha256(raw).hexdigest()

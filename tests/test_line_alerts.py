@@ -130,6 +130,28 @@ check("non refermée sans base construite jusqu'au bout",
       la.resolve([], [{"built": False, "errors": [], "warnings": []}], la.GitHub("o/r", "jeton", opener=api)), [])
 check("non refermée : aucun appel", api.calls, [])
 
+# 5 bis. Jours sans trajet (R-171, 2 décembre 2026) : alerte simple, ou blocage qui la remplace ; refermées d'elles-mêmes
+days = {"built": True, "errors": [], "warnings": [{"code": "line_days_missing", "detail": {
+    "line": "BUS_350", "dates": ["2026-12-15", "2026-12-16"]}}]}
+got6 = la.alerts([days])
+check("jours sans trajet : une alerte, premier jour et nombre d'autres dans le titre",
+      [(a["key"], a["title"]) for a in got6],
+      [("line_days_missing:BUS_350", "Ligne BUS_350 : aucun trajet le 2026-12-15 et 1 autre(s) jour(s)")])
+blocked = {"built": True, "errors": [{"code": "line_day_missing", "detail": {"line": "BUS_350", "date": "2026-12-03",
+                                                                                "trips_before": 212}}],
+           "warnings": days["warnings"]}
+got7 = la.alerts([blocked])
+check("jour sans trajet bloquant : l'alerte de blocage seule", [a["key"] for a in got7], ["line_day_missing:BUS_350"])
+check("jour sans trajet bloquant : date, trajets de la base en ligne et base gardée dans le corps",
+      all(x in got7[0]["body"] for x in ("2026-12-03", "212", "garde la base en ligne")), True)
+api7 = FakeApi([f"x\n\n{la.KEY_PREFIX}line_days_missing:BUS_350 -->", f"x\n\n{la.KEY_PREFIX}line_day_missing:BUS_9 -->"])
+check("blocage : l'alerte des jours sans trajet de la même ligne reste ouverte, celle d'un blocage levé se referme",
+      la.resolve(got7, [blocked], la.GitHub("o/r", "jeton", opener=api7)), ["line_day_missing:BUS_9"])
+api8 = FakeApi([f"x\n\n{la.KEY_PREFIX}line_days_missing:BUS_350 -->"])
+check("jours sans trajet : refermée quand plus aucun trou n'est signalé",
+      la.resolve([], [{"built": True, "errors": [], "warnings": []}], la.GitHub("o/r", "jeton", opener=api8)),
+      ["line_days_missing:BUS_350"])
+
 # 5. Panne de la chaîne : une issue au premier échec, refermée au premier succès
 api = FakeApi([])
 gh = la.GitHub("o/r", "jeton", opener=api)
