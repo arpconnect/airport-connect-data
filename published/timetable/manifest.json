@@ -1,51 +1,51 @@
 {
   "schema": "airport-connect/timetable-manifest@1",
   "db_schema_version": 4,
-  "version": "20261203-8b2a2a45e240",
-  "generated_at": "2026-12-04T10:42:24+00:00",
+  "version": "20261204-38d27e982dd7",
+  "generated_at": "2026-12-04T22:34:58+00:00",
   "source": {
     "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
-    "sha256": "771a69fb6c21e07b3fc347b1680b3343dfcd9d4014445444397d5ac1ea6c5b95"
+    "sha256": "817f2c23b80a890f991f2aa34360ac979a8e5b9c14262447696f631f25c9cc9d"
   },
   "inputs": {
     "sha256": "e4a844643eec6e4f355855787871656f45192ca6bbcd613d1b61eb20ca815243"
   },
   "validity": {
-    "start": "2026-12-03",
+    "start": "2026-12-04",
     "end": "2027-01-02",
-    "days": 31,
+    "days": 30,
     "first_service_date": "2026-12-01"
   },
   "file": {
-    "name": "timetable-20261203-8b2a2a45e240.sqlite.gz",
-    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261203-8b2a2a45e240/timetable-20261203-8b2a2a45e240.sqlite.gz",
+    "name": "timetable-20261204-38d27e982dd7.sqlite.gz",
+    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261204-38d27e982dd7/timetable-20261204-38d27e982dd7.sqlite.gz",
     "encoding": "gzip",
-    "bytes_gzip": 4933213,
-    "sha256_gzip": "153ff71a3fc81485bb7109b8aa53d9e5d352d9784f020e8cce70bea71b899d2f",
-    "bytes": 13488128,
-    "sha256": "8b2a2a45e2408ada2646c1a864543229ccfe3542e668496a768521b1d5aa452e"
+    "bytes_gzip": 5221430,
+    "sha256_gzip": "c23fb2dddaaf0c5212cce0d4a0d04f505288b0ae797202a035280c6fa6ceb8af",
+    "bytes": 14417920,
+    "sha256": "38d27e982dd776bf6baac5b1a3b7387ca99e3800de2c76a80baefec1f0287556"
   },
   "counts": {
     "lines_active": 48,
     "lines_future": 4,
     "stop_areas": 800,
-    "stop_points": 1690,
+    "stop_points": 1691,
     "places": 19,
-    "services": 228,
-    "patterns": 744,
-    "trips": 35836,
-    "stop_times": 823781,
-    "duplicate_trips_removed": 2,
+    "services": 220,
+    "patterns": 782,
+    "trips": 37836,
+    "stop_times": 879563,
+    "duplicate_trips_removed": 83,
     "adjustments_published": 0,
-    "transfers": 5172,
+    "transfers": 5196,
     "trips_per_line": {
-      "BUS_133": 1093,
-      "BUS_143": 956,
-      "BUS_148": 2071,
-      "BUS_152": 1574,
+      "BUS_133": 1537,
+      "BUS_143": 1091,
+      "BUS_148": 2243,
+      "BUS_152": 1715,
       "BUS_183": 1068,
       "BUS_247": 20,
-      "BUS_249": 1344,
+      "BUS_249": 1479,
       "BUS_250": 207,
       "BUS_350": 664,
       "BUS_351": 574,
@@ -74,7 +74,7 @@
       "BUS_N140": 29,
       "BUS_N143": 72,
       "BUS_N2": 281,
-      "BUS_N22": 88,
+      "BUS_N22": 132,
       "BUS_N31": 105,
       "BUS_N42": 82,
       "BUS_R4": 138,
@@ -82,20 +82,20 @@
       "CDGVAL": 572,
       "METRO_14": 4815,
       "ORLYVAL": 433,
-      "RER_B": 5538,
-      "RER_C": 3852,
+      "RER_B": 6388,
+      "RER_C": 4349,
       "T11": 1031,
       "T7": 767,
-      "T9": 2227
+      "T9": 1809
     },
     "peak_day_trips_per_line": {
-      "BUS_133": 305,
-      "BUS_143": 243,
-      "BUS_148": 295,
-      "BUS_152": 215,
+      "BUS_133": 801,
+      "BUS_143": 483,
+      "BUS_148": 562,
+      "BUS_152": 521,
       "BUS_183": 178,
       "BUS_247": 20,
-      "BUS_249": 239,
+      "BUS_249": 458,
       "BUS_250": 90,
       "BUS_350": 117,
       "BUS_351": 101,
@@ -183,8 +183,8 @@
         "CDGVAL": 572,
         "METRO_14": 885,
         "ORLYVAL": 312,
-        "RER_B": 547,
-        "RER_C": 486,
+        "RER_B": 548,
+        "RER_C": 485,
         "T11": 317,
         "T7": 291,
         "T9": 427
@@ -232,7 +232,7 @@
         "CDGVAL": 572,
         "METRO_14": 713,
         "ORLYVAL": 282,
-        "RER_B": 334,
+        "RER_B": 335,
         "RER_C": 640,
         "T11": 256,
         "T7": 239,
@@ -279,7 +279,7 @@
         "CDGVAL": 572,
         "METRO_14": 603,
         "ORLYVAL": 282,
-        "RER_B": 449,
+        "RER_B": 331,
         "RER_C": 575,
         "T11": 204,
         "T7": 150,
@@ -329,7 +329,7 @@
         "CDGVAL": 572,
         "METRO_14": 859,
         "ORLYVAL": 294,
-        "RER_B": 547,
+        "RER_B": 544,
         "RER_C": 492,
         "T11": 316,
         "T7": 291,
@@ -537,5 +537,60 @@
       }
     }
   },
-  "warnings": []
+  "warnings": [
+    {
+      "code": "line_service_ends",
+      "detail": {
+        "line": "BUS_250",
+        "last_service_date": "2026-12-17",
+        "operator_last_date": "2026-12-31",
+        "operator": "Plaine Saint-Denis"
+      }
+    },
+    {
+      "code": "line_days_missing",
+      "detail": {
+        "line": "BUS_133",
+        "dates": [
+          "2027-01-01"
+        ]
+      }
+    },
+    {
+      "code": "line_days_missing",
+      "detail": {
+        "line": "BUS_143",
+        "dates": [
+          "2027-01-01"
+        ]
+      }
+    },
+    {
+      "code": "line_days_missing",
+      "detail": {
+        "line": "BUS_148",
+        "dates": [
+          "2027-01-01"
+        ]
+      }
+    },
+    {
+      "code": "line_days_missing",
+      "detail": {
+        "line": "BUS_152",
+        "dates": [
+          "2027-01-01"
+        ]
+      }
+    },
+    {
+      "code": "line_days_missing",
+      "detail": {
+        "line": "BUS_249",
+        "dates": [
+          "2027-01-01"
+        ]
+      }
+    }
+  ]
 }
