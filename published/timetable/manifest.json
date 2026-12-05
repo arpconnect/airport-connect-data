@@ -1,14 +1,14 @@
 {
   "schema": "airport-connect/timetable-manifest@1",
   "db_schema_version": 4,
-  "version": "20261204-37a11c4ee406",
-  "generated_at": "2026-12-05T12:10:24+00:00",
+  "version": "20261204-84504f526620",
+  "generated_at": "2026-12-05T16:35:34+00:00",
   "source": {
     "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
-    "sha256": "e6fdef62ecbcfec6551c1249ffe602629447333ac4da5d8bd3301de23928fbfc"
+    "sha256": "839f5dccb5d20df47d8c63049ffeab565a8cba51d4972bac6177fa9aeebafc97"
   },
   "inputs": {
-    "sha256": "e4a844643eec6e4f355855787871656f45192ca6bbcd613d1b61eb20ca815243"
+    "sha256": "178131bbfd9e83574085011c8f309e4dcbf9db2ec8d33c2a9070bd079c539249"
   },
   "validity": {
     "start": "2026-12-04",
@@ -17,13 +17,13 @@
     "first_service_date": "2026-12-02"
   },
   "file": {
-    "name": "timetable-20261204-37a11c4ee406.sqlite.gz",
-    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261204-37a11c4ee406/timetable-20261204-37a11c4ee406.sqlite.gz",
+    "name": "timetable-20261204-84504f526620.sqlite.gz",
+    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261204-84504f526620/timetable-20261204-84504f526620.sqlite.gz",
     "encoding": "gzip",
-    "bytes_gzip": 5021633,
-    "sha256_gzip": "dc5c3612501af99ce0d8632205206f682523adde97843262508f8a7f0011617c",
-    "bytes": 13717504,
-    "sha256": "37a11c4ee4069cdf58c43ba6ee33a7c70e73df455cb56166eb6904c09df31d69"
+    "bytes_gzip": 5088598,
+    "sha256_gzip": "d87a0ca947d7891ad579d0c02617ffb533319ec7c88bf67bf8dd7edfb79f1fac",
+    "bytes": 13942784,
+    "sha256": "84504f526620a5c7e1389099328f2f2b62571eb0a172df4bd2acf758ecf5ee86"
   },
   "counts": {
     "lines_active": 48,
@@ -33,8 +33,8 @@
     "places": 19,
     "services": 224,
     "patterns": 754,
-    "trips": 36275,
-    "stop_times": 839274,
+    "trips": 36764,
+    "stop_times": 852124,
     "duplicate_trips_removed": 83,
     "adjustments_published": 0,
     "transfers": 5196,
@@ -83,7 +83,7 @@
       "METRO_14": 4815,
       "ORLYVAL": 433,
       "RER_B": 5314,
-      "RER_C": 3862,
+      "RER_C": 4351,
       "T11": 1031,
       "T7": 767,
       "T9": 1809
@@ -537,6 +537,15 @@
     }
   },
   "warnings": [
+    {
+      "code": "line_not_yet_published",
+      "detail": {
+        "line": "BUS_7813",
+        "route_id": "IDFM:C02893",
+        "service_from": "2027-01-04",
+        "days_left": 30
+      }
+    },
     {
       "code": "line_service_ends",
       "detail": {
