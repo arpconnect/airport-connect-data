@@ -471,6 +471,14 @@ def main() -> int:
                con.execute("SELECT COUNT(*) FROM meta WHERE key='line_service_from'").fetchone()[0],
                sorted(r[0] for r in con.execute("SELECT code FROM line"))), ("ended", [], 0, ["BUS_Y", "BUS_Z"]))
         con.close()
+        # Point de montée de Paris d'une ligne datée pas encore publiée (7813, 5 décembre 2026) : contrôlé à sa publication.
+        places_y = copy.deepcopy(PLACES)
+        places_y["places"][0]["boarding"].append({"line": "BUS_Y", "stop_area": "ZC", "name": "Autre nom", "outside_city": True})
+        rep_y = bt.Report()
+        bt.build_db(tmp / "swap-boarding.sqlite", swap_early, bt.dated_lines(dated, swap_early, date(2026, 7, 3), rep_y),
+                    places_y, ADJ, rep_y, date(2026, 7, 3))
+        check("point de montée d'une ligne pas encore publiée : ni erreur ni alerte",
+              ([e["code"] for e in rep_y.errors], [w["code"] for w in rep_y.warnings if w["code"].startswith("boarding")]), ([], []))
         rep, res, states = run_dated(swap_after, "swap-after", date(2026, 7, 10))
         check("après la bascule, X absente du GTFS : aucune erreur", [e["code"] for e in rep.errors], [])
         rep, res, states = run_dated(swap_early, "swap-late", date(2026, 7, 10))
