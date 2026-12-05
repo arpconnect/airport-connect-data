@@ -17,9 +17,11 @@ Motifs lus dans les rapports des traitements quotidiens :
   - `line_service_ends` : la ligne s'arrête 7 jours ou plus avant les autres lignes de son transporteur ;
   - `line_day_missing` (erreur) : la ligne n'a plus aucun trajet aujourd'hui ou demain, alors que la base en ligne en a ;
   - `line_days_missing` : la ligne n'a aucun trajet certains jours où elle roule d'ordinaire ;
+  - `line_not_yet_published`, à 3 jours ou moins de son premier jour : une ligne datée (`service_from`, R-14) n'est
+    toujours pas dans le GTFS ; le jour venu, son absence bloquera la publication (`route_missing`) ;
 - catalogue des plans (`fetch_plans.py`) : `line_name_differs`, le référentiel IDFM nomme la ligne autrement.
 
-Les alertes `line_service_ends`, `line_day_missing` et `line_days_missing` se referment d'elles-mêmes, avec un
+Les alertes `line_service_ends`, `line_day_missing`, `line_days_missing` et `line_not_yet_published` se referment d'elles-mêmes, avec un
 commentaire, dès qu'une base construite jusqu'au bout ne les signale plus (horaires publiés, GTFS corrigé ou jour
 passé) ; les autres motifs demandent une décision et restent ouverts jusqu'à ce qu'une personne les ferme.
 
@@ -42,6 +44,7 @@ import urllib.request
 from pathlib import Path
 
 LABEL = "alerte-ligne"
+NOT_PUBLISHED_ALERT_DAYS = 3    # ligne datée toujours absente du GTFS à 3 jours ou moins de son premier jour
 API = "https://api.github.com"
 KEY_PREFIX = "<!-- airport-connect:alerte "
 
@@ -128,6 +131,14 @@ def alerts(reports: list) -> list:
                     "interruption annoncée (travaux, grève) ou de données incomplètes. Si le trou touche aujourd'hui ou "
                     "demain alors que la base en ligne a des trajets, la publication est bloquée (alerte distincte). "
                     "L'alerte se referme d'elle-même dès qu'une base construite ne signale plus de trou.")
+            elif w["code"] == "line_not_yet_published" and (d.get("days_left") or 0) <= NOT_PUBLISHED_ALERT_DAYS:
+                add("line_not_yet_published", line,
+                    f"Ligne {line} : pas encore publiée par IDFM, mise en service le {d.get('service_from')}",
+                    f"La ligne {line} (`{d.get('route_id')}`) doit être mise en service le {d.get('service_from')} "
+                    f"(`service_from` de `data/lines.json`, R-14), mais le GTFS du jour n'en contient aucun trajet. "
+                    "Le jour venu, son absence bloquera la publication (`route_missing`). Vérifier l'annonce d'IDFM : "
+                    "date décalée (corriger `service_from`, et `service_until` de la ligne remplacée), ou retard de "
+                    "publication. L'alerte se referme d'elle-même dès que la ligne est publiée.")
             elif w["code"] == "line_name_differs":
                 add("line_name_differs", line,
                     f"Ligne {line} : le référentiel IDFM la nomme « {d.get('idfm_referential')} »",
@@ -218,6 +229,8 @@ CLOSE_COMMENTS = {
                          "la publication a repris. Alerte refermée automatiquement.",
     "line_days_missing:": "La base d'horaires du jour ne signale plus de jour sans trajet pour cette ligne (GTFS "
                           "complété, ou jours passés). Alerte refermée automatiquement.",
+    "line_not_yet_published:": "La ligne est désormais publiée par IDFM dans le GTFS (ou sa date a été revue) : la base "
+                               "d'horaires du jour ne la signale plus. Alerte refermée automatiquement.",
     "stop_name_override_stale:": "La correction de nom de cet arrêt a été retirée ou adaptée : la base d'horaires du jour "
                                  "ne la signale plus. Alerte refermée automatiquement.",
     "stop_name_override_missing:": "La correction de nom de cet arrêt a été retirée : la base d'horaires du jour ne la "

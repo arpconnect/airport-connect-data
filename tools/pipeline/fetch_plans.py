@@ -38,6 +38,8 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import line_dates  # noqa: E402
 USER_AGENT = "AirportConnect-plans/1.0 (+https://airportconnect.info)"
 EXTENSIONS = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 
@@ -400,6 +402,8 @@ def resolve(entry: dict, prev: dict, http: Http, limits: dict, today: date, mirr
 
 def build(lines_doc: dict, sources: dict, previous: dict, http: Http, today: date, mirror_dir, base_url: str):
     report = {"errors": [], "warnings": []}
+    # Lignes datées (R-14) : une ligne entre au catalogue à son premier jour annoncé et en sort après son dernier jour.
+    lines_doc, _ = line_dates.lines_on(lines_doc, today)
     prev_by_id = {p["id"]: p for p in (previous or {}).get("plans", [])}
     try:
         entries = candidates(lines_doc, sources, http, report)

@@ -152,6 +152,21 @@ check("jours sans trajet : refermée quand plus aucun trou n'est signalé",
       la.resolve([], [{"built": True, "errors": [], "warnings": []}], la.GitHub("o/r", "jeton", opener=api8)),
       ["line_days_missing:BUS_350"])
 
+# 5 ter. Ligne datée pas encore publiée (R-14, 5 décembre 2026) : alerte à 3 jours ou moins, refermée d'elle-même
+def waiting(days_left):
+    return {"built": True, "errors": [], "warnings": [{"code": "line_not_yet_published", "detail": {
+        "line": "BUS_7813", "route_id": "IDFM:C02893", "service_from": "2027-01-04", "days_left": days_left}}]}
+check("ligne datée pas encore publiée, à 7 jours : pas d'alerte", la.alerts([waiting(7)]), [])
+got9 = la.alerts([waiting(3)])
+check("ligne datée pas encore publiée, à 3 jours : une alerte datée",
+      [(a["key"], a["title"]) for a in got9],
+      [("line_not_yet_published:BUS_7813", "Ligne BUS_7813 : pas encore publiée par IDFM, mise en service le 2027-01-04")])
+check("ligne datée pas encore publiée : blocage à venir annoncé dans le corps", "route_missing" in got9[0]["body"], True)
+api9 = FakeApi([f"x\n\n{la.KEY_PREFIX}line_not_yet_published:BUS_7813 -->"])
+check("ligne datée publiée : alerte refermée",
+      la.resolve([], [{"built": True, "errors": [], "warnings": []}], la.GitHub("o/r", "jeton", opener=api9)),
+      ["line_not_yet_published:BUS_7813"])
+
 # 5. Panne de la chaîne : une issue au premier échec, refermée au premier succès
 api = FakeApi([])
 gh = la.GitHub("o/r", "jeton", opener=api)

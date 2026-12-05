@@ -15,7 +15,7 @@ import hashlib
 import json
 import re
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,6 +135,25 @@ def lines_registry() -> None:
         check("lines.json", f"{l['id']} état/code cohérents", coherent, True)
         if l["idfm_route_id"]:
             check("lines.json", f"{l['id']} navitia", l["navitia_line_id"], "line:" + l["idfm_route_id"])
+    # Lignes datées (R-14, 5 décembre 2026) : premier et dernier jour annoncés, en service seulement, sourcés ; une ligne
+    # qui en remplace une autre prend la suite le lendemain de son dernier jour.
+    by_id = {l["id"]: l for l in doc["lines"]}
+    for l in doc["lines"]:
+        dated = {k: l[k] for k in ("service_from", "service_until") if k in l}
+        if not dated and "successor" not in l:
+            continue
+        f = f"{l['id']} lignes datées"
+        check("lines.json", f"{f} : en service", l["state"], "active")
+        check("lines.json", f"{f} : dates AAAA-MM-JJ", all(_iso_required(v) for v in dated.values()), True)
+        check("lines.json", f"{f} : source", bool((l.get("service_note") or "").strip()), True)
+        if "service_from" in l and "service_until" in l:
+            check("lines.json", f"{f} : premier jour avant le dernier", l["service_from"] <= l["service_until"], True)
+        if "successor" in l:
+            nxt = by_id.get(l["successor"], {})
+            check("lines.json", f"{f} : ligne suivante connue et en service", nxt.get("state"), "active")
+            ok = "service_until" in l and _iso_required(nxt.get("service_from")) and \
+                date.fromisoformat(nxt["service_from"]) == date.fromisoformat(l["service_until"]) + timedelta(days=1)
+            check("lines.json", f"{f} : ligne suivante dès le lendemain du dernier jour", ok, True)
     hub_members = [m for members in doc["groups"]["NOCTILIEN"]["hubs"].values() for m in members]
     for m in hub_members:
         check("lines.json", f"pôle Noctilien {m} présent", m in ids, True)
@@ -357,6 +376,9 @@ def terminal_names(meta, places: list, ids: list) -> None:
             check(f, "secteurs connus", bool(n.get("sectors")) and set(n["sectors"]) <= {"ROISSY", "ORLY", "BOURGET"}, True)
             check(f, "écrans connus", bool(n.get("screens")) and set(n["screens"]) <= {"search", "plan", "line"}, True)
             check(f, "sorte connue (perturbation ou information)", n.get("kind") in {"disruption", "info"}, True)
+            if "lines" in n:
+                known = {l["id"] for l in json.loads((ROOT / "data" / "lines.json").read_text(encoding="utf-8"))["lines"]}
+                check(f, "lignes ciblées connues", bool(n["lines"]) and set(n["lines"]) <= known, True)
             check(f, "titre et texte en français et en anglais",
                   all((n.get(k) or {}).get(l, "").strip() for k in ("title", "body") for l in ("fr", "en")), True)
             try:

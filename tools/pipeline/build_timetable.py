@@ -36,6 +36,9 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import line_dates  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "schema" / "timetable.sql"
 # Version du schéma : celle que déclare schema/timetable.sql (PRAGMA user_version), jamais recopiée à la main.
@@ -104,9 +107,11 @@ NOTICE_SECTORS = {"ROISSY", "ORLY", "BOURGET"}
 NOTICE_KINDS = {"disruption", "info"}
 
 
-def notices_for_base(notices: list, today: date | None, report: Report) -> list:
+def notices_for_base(notices: list, today: date | None, report: Report, known_lines: set | None = None) -> list:
     """Messages d'information à publier (R-108) : complets, valides, pas encore terminés ce jour (heure de Paris).
-    Un message mal formé bloque la publication (erreur `notice_invalid`) plutôt que de s'afficher de travers."""
+    Un message mal formé bloque la publication (erreur `notice_invalid`) plutôt que de s'afficher de travers.
+    Clé facultative « lines » (5 décembre 2026) : lignes du référentiel auxquelles le message se limite sur les écrans
+    « plan » et « line »."""
     out, seen = [], set()
     for n in notices:
         nid = n.get("id")
@@ -117,7 +122,10 @@ def notices_for_base(notices: list, today: date | None, report: Report) -> list:
                   and set(n.get("screens") or []) <= NOTICE_SCREENS and n.get("screens")
                   and n.get("kind", "info") in NOTICE_KINDS
                   and all((n.get(k) or {}).get(lang, "").strip() for k in ("title", "body") for lang in ("fr", "en"))
-                  and (start is None or start < end) and end.tzinfo is None and (start is None or start.tzinfo is None))
+                  and (start is None or start < end) and end.tzinfo is None and (start is None or start.tzinfo is None)
+                  and ("lines" not in n or (isinstance(n["lines"], list) and n["lines"]
+                                            and all(isinstance(x, str) and x for x in n["lines"])
+                                            and (known_lines is None or set(n["lines"]) <= known_lines))))
         except (KeyError, TypeError, ValueError):
             ok = False
         if not ok:
@@ -127,7 +135,7 @@ def notices_for_base(notices: list, today: date | None, report: Report) -> list:
         if today and end.date() < today:
             continue
         out.append({k: n[k] for k in ("id", "sectors", "screens", "title", "body", "end") } | {"kind": n.get("kind", "info")}
-                   | ({"start": n["start"]} if n.get("start") else {}))
+                   | ({"start": n["start"]} if n.get("start") else {}) | ({"lines": n["lines"]} if n.get("lines") else {}))
     return out
 
 
@@ -321,7 +329,7 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
         "source_sha256": sha256_file(zip_path), "source_url": SOURCE_URL, "timezone": TIMEZONE,
     }
     # Messages d'information (R-108), publiés avec la base : ceux qui ne sont pas encore terminés à la construction.
-    notices = notices_for_base(places_doc.get("_notices") or [], today, report)
+    notices = notices_for_base(places_doc.get("_notices") or [], today, report, {l["id"] for l in lines_doc["lines"]})
     if notices:
         meta["notices"] = json.dumps(notices, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     cur.executemany("INSERT INTO meta VALUES (?,?)", sorted(meta.items()))
@@ -329,7 +337,10 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
     # Lignes (ordre déterministe : code)
     line_id = {}
     trips_line_codes = {l["id"] for l in lines_doc["lines"] if l["state"] == "active"}
-    for i, l in enumerate(sorted(lines_doc["lines"], key=lambda x: x["id"]), start=1):
+    # Lignes datées hors service ce jour (R-14, line_dates.lines_on) : ni dans la base, ni dans ses lieux.
+    out_of_service = {l["id"] for l in lines_doc["lines"] if l["state"] in line_dates.OUT_OF_SERVICE}
+    for i, l in enumerate(sorted((l for l in lines_doc["lines"] if l["id"] not in out_of_service), key=lambda x: x["id"]),
+                          start=1):
         line_id[l["id"]] = i
         r = routes.get(l["idfm_route_id"]) if l["idfm_route_id"] else None
         cur.execute("INSERT INTO line VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (
@@ -451,6 +462,8 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
                     report.error("place_boarding_duplicate", {"place": p["id"], "line": code})
                     continue
                 seen.add(code)
+                if code in out_of_service:
+                    continue
                 if code not in line_id or code not in trips_line_codes:
                     report.error("place_boarding_line_unknown", {"place": p["id"], "line": code})
                     continue
@@ -571,6 +584,12 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
     check_city_boarding(cur, city_boarding, stops_all, report)
     if outside_areas:
         cur.execute("INSERT INTO meta VALUES (?,?)", ("city_outside_stop_areas", json.dumps(sorted(outside_areas))))
+    # Lignes datées (R-14) publiées avant leur premier jour : l'application annonce leur « Mise en service » au lieu
+    # d'une « Reprise ». Clé « line_service_from » de meta (objet code → AAAA-MM-JJ), sans changer le schéma.
+    opening = {l["id"]: l["service_from"] for l in lines_doc["lines"]
+               if l["state"] == "active" and today and line_dates.not_started(l, today)}
+    if opening:
+        cur.execute("INSERT INTO meta VALUES (?,?)", ("line_service_from", json.dumps(opening, sort_keys=True)))
 
     con.commit()
     # Contrôles d'intégrité de la base produite
@@ -602,10 +621,14 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
     # D-5 : une ligne dont le dernier trajet précède de 7 jours ou plus le dernier trajet publié par son transporteur
     # annonce sa fin de service (suppression, ou remplacement par une autre ligne). Les transporteurs ne publient pas
     # tous aussi loin : la comparaison se fait donc avec les autres lignes du même transporteur, pas avec la fin du GTFS.
+    # Une fin au dernier jour déclaré dans le référentiel (service_until, R-14) est attendue : pas d'alerte.
     route_of = {l["id"]: l["idfm_route_id"] for l in lines_doc["lines"] if l["idfm_route_id"]}
+    declared_end = {l["id"]: line_dates.service_until(l) for l in lines_doc["lines"]}
     for code, day in sorted(last_day.items()):
         r = routes.get(route_of.get(code))
         horizon = agency_last.get(r["agency_id"]) if r else None
+        if declared_end.get(code) == day:
+            continue
         if horizon and (horizon - day).days >= SERVICE_END_WARN_DAYS:
             report.warn("line_service_ends", {"line": code, "last_service_date": day.isoformat(),
                                               "operator_last_date": horizon.isoformat(),
@@ -613,8 +636,10 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
     # R-171 (2 décembre 2026) : jour sans trajet d'une ligne qui roule d'ordinaire ce type de jour, jusqu'à son dernier
     # jour publié (au-delà, c'est une fin de service, D-5). Signalé ici ; compare_previous bloque la publication quand
     # le trou touche aujourd'hui ou demain et que la base en ligne avait des trajets ce jour-là.
+    # Les jours qui précèdent le premier trajet publié d'une ligne (ligne nouvelle, R-14) ne sont pas des trous.
     for code, days in sorted(trips_per_day.items()):
-        holes = missing_days(days, check_from, last_day[code]) if code in last_day and last_day[code] >= check_from else []
+        first = max(check_from, min((d for d, n in days.items() if n), default=check_from))
+        holes = missing_days(days, first, last_day[code]) if code in last_day and last_day[code] >= first else []
         if holes:
             report.warn("line_days_missing", {"line": code, "dates": [d.isoformat() for d in holes]})
     stored = [check_from + timedelta(days=i) for i in range(DAY_COUNTS_DAYS)]
@@ -751,6 +776,21 @@ def apply_adjustments(cur, adjustments: list, line_id: dict, area_id: dict, poin
     return written
 
 
+def dated_lines(lines_doc: dict, zip_path: Path, today: date, report: Report) -> dict:
+    """Référentiel vu au jour du traitement (R-14, lignes datées, tools/pipeline/line_dates.py) : une ligne passée son
+    dernier jour annoncé n'est plus suivie ; une ligne avant son premier jour l'est dès qu'IDFM la publie avec au moins
+    un trajet, et attend sinon sans bloquer la publication (`line_not_yet_published`)."""
+    waiting = {l["idfm_route_id"] for l in lines_doc["lines"] if l["state"] == "active" and line_dates.not_started(l, today)}
+    published = set()
+    if waiting:
+        with zipfile.ZipFile(zip_path) as z:
+            published = {t["route_id"] for t in _rows(z, "trips.txt") if t["route_id"] in waiting}
+    doc, warnings = line_dates.lines_on(lines_doc, today, published)
+    for code, detail in warnings:
+        report.warn(code, detail)
+    return doc
+
+
 def compare_previous(prev_manifest: dict, counts: dict, report: Report, active: set, today: date | None = None) -> None:
     """Une ligne active dont le jour le plus chargé perd plus de la moitié de ses trajets bloque la publication ; une
     ligne retirée du référentiel (décision produit, par exemple D-3) est seulement signalée.
@@ -829,6 +869,7 @@ def main() -> int:
         db_path = Path(tmp) / "timetable.sqlite"
         # Jour de la construction, à l'heure de Paris : début de validité au plus tôt, et contrôle d'expiration.
         today = args.today or datetime.now(ZoneInfo(TIMEZONE)).date()
+        lines_doc = dated_lines(lines_doc, args.gtfs_zip, today, report)
         result = build_db(db_path, args.gtfs_zip, lines_doc, places_doc, adjustments_doc, report, today)
         manifest = None
         if result:

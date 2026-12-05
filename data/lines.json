@@ -873,12 +873,43 @@
         "text_color": "#000000"
       },
       "state": "active",
+      "service_until": "2027-01-03",
+      "successor": "BUS_7813",
+      "service_note": "Fusion des lignes 5154 et 9111 dans la nouvelle ligne Express 7813 (Saint-Quentin-en-Yvelines - Montigny ↔ Aéroport d'Orly) le 4 janvier 2027 : ville des Clayes-sous-Bois, « Mobilités : du nouveau pour vos trajets dans les transports en commun », 2 décembre 2026 (https://www.lesclayessousbois.fr/news/mobilite/mobilites--du-nouveau-pour-vos-trajets-dans-les-transports-en-commun), et Saint-Quentin-en-Yvelines (https://saint-quentin-en-yvelines.fr/les-travaux-de-la-ligne-18-entament-une-phase-spectaculaire/), relevés le 5 décembre 2026. Référentiel des lignes d'IDFM le 5 décembre 2026 : 7813 = C02893, « prochainement active », Francilité Express Ouest, couleur provisoire aaaaaa ; fiches horaires de la 5154 et de la 9111 « valables du 01 septembre 2026 au 03 janvier 2027 ».",
       "future": null,
       "v1": {
         "operator": "Francilité | Île-de-France Mobilités",
         "itinerary": "Gare de Saint-Quentin-en-Yvelines ↔ Aéroport d'Orly 1-2-3",
         "static_status": "Service normal"
       }
+    },
+    {
+      "id": "BUS_7813",
+      "display_name": "Ligne 7813",
+      "app_type": "BUS",
+      "category": "SURFACE",
+      "sectors": [
+        "ORLY"
+      ],
+      "sort_order": {
+        "ORLY": 5
+      },
+      "shortcut_sectors": [],
+      "idfm_route_id": "IDFM:C02893",
+      "navitia_line_id": "line:IDFM:C02893",
+      "gtfs": {
+        "short_name": "7813",
+        "long_name": "7813",
+        "route_type": 3,
+        "network": "Lignes Île-de-France Ouest",
+        "color": "#AAAAAA",
+        "text_color": "#000000"
+      },
+      "state": "active",
+      "service_from": "2027-01-04",
+      "service_note": "Fusion des lignes 5154 et 9111 dans la nouvelle ligne Express 7813 (Saint-Quentin-en-Yvelines - Montigny ↔ Aéroport d'Orly) le 4 janvier 2027 : ville des Clayes-sous-Bois, « Mobilités : du nouveau pour vos trajets dans les transports en commun », 2 décembre 2026 (https://www.lesclayessousbois.fr/news/mobilite/mobilites--du-nouveau-pour-vos-trajets-dans-les-transports-en-commun), et Saint-Quentin-en-Yvelines (https://saint-quentin-en-yvelines.fr/les-travaux-de-la-ligne-18-entament-une-phase-spectaculaire/), relevés le 5 décembre 2026. Référentiel des lignes d'IDFM le 5 décembre 2026 : 7813 = C02893, « prochainement active », Francilité Express Ouest, couleur provisoire aaaaaa ; fiches horaires de la 5154 et de la 9111 « valables du 01 septembre 2026 au 03 janvier 2027 ». Nom, réseau et couleur relevés dans le référentiel, la ligne n'étant pas encore au GTFS : couleur provisoire, à aligner sur le GTFS à sa publication (route_renamed ne compare que le numéro).",
+      "future": null,
+      "v1": null
     },
     {
       "id": "BUS_9112",

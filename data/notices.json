@@ -1,6 +1,6 @@
 {
  "schema": "airport-connect/notices@1",
- "description": "Messages d'information affichés par l'application sur un secteur (spec R-108), publiés avec la base d'horaires (clé « notices » de la table meta) : modifier ou retirer un message ne demande pas de nouvelle version de l'application. Un message s'affiche de « start » (inclus) à « end » (exclu), heures de Paris, sur les écrans listés : « home » (accueil : lieu du secteur, groupe « Vers … » depuis Paris, destination du secteur), « search » (recherche de destination qui porte sur le secteur), « plan » (page du plan d'une ligne du secteur, depuis l'onglet Plans), « line » (fiche d'une ligne du secteur, sous le bandeau de direction). À l'accueil, un message ne s'affiche plus en bandeau : un sigle « Attention » suit la destination de chaque carte concernée (2 décembre 2026). Sorte (« kind ») : « disruption » pour une perturbation, « info » sinon (par défaut) ; les messages d'un écran sont réunis dans un bandeau dépliant, « Perturbations » tant qu'une perturbation est en vigueur, « Information » sinon.",
+ "description": "Messages d'information affichés par l'application sur un secteur (spec R-108), publiés avec la base d'horaires (clé « notices » de la table meta) : modifier ou retirer un message ne demande pas de nouvelle version de l'application. Un message s'affiche de « start » (inclus) à « end » (exclu), heures de Paris, sur les écrans listés : « home » (accueil : lieu du secteur, groupe « Vers … » depuis Paris, destination du secteur), « search » (recherche de destination qui porte sur le secteur), « plan » (page du plan d'une ligne du secteur, depuis l'onglet Plans), « line » (fiche d'une ligne du secteur, sous le bandeau de direction). Clé facultative « lines » (5 décembre 2026) : sur les écrans « plan » et « line », le message ne s'affiche que pour ces lignes du secteur. À l'accueil, un message ne s'affiche plus en bandeau : un sigle « Attention » suit la destination de chaque carte concernée (2 décembre 2026). Sorte (« kind ») : « disruption » pour une perturbation, « info » sinon (par défaut) ; les messages d'un écran sont réunis dans un bandeau dépliant, « Perturbations » tant qu'une perturbation est en vigueur, « Information » sinon.",
  "notices": [
   {
    "id": "roissy-terminaux-2027-avant",
@@ -31,6 +31,22 @@
    "end": "2027-04-16T00:00",
    "decided_on": "2026-11-24",
    "source": "Suite du message précédent, au moins un mois après le changement (demande de Julien du 24 novembre 2026)."
+  },
+  {
+   "id": "orly-express-7813",
+   "kind": "info",
+   "sectors": ["ORLY"],
+   "lines": ["BUS_5154", "BUS_7813"],
+   "screens": ["plan", "line"],
+   "title": {"fr": "Nouvelle ligne Express 7813", "en": "New Express line 7813"},
+   "body": {
+    "fr": "À partir du 4 janvier 2027, les lignes 5154 et 9111 fusionnent dans la nouvelle ligne Express 7813, entre Saint-Quentin-en-Yvelines - Montigny et l'aéroport d'Orly : un départ toutes les 30 minutes aux heures de pointe et toutes les 60 minutes aux heures creuses.",
+    "en": "From 4 January 2027, lines 5154 and 9111 merge into the new Express line 7813, between Saint-Quentin-en-Yvelines - Montigny and Orly airport: one departure every 30 minutes at peak times and every 60 minutes off-peak."
+   },
+   "start": "2026-12-05T00:00",
+   "end": "2027-02-01T00:00",
+   "decided_on": "2026-12-05",
+   "source": "Ville des Clayes-sous-Bois, « Mobilités : du nouveau pour vos trajets dans les transports en commun », 2 décembre 2026 (https://www.lesclayessousbois.fr/news/mobilite/mobilites--du-nouveau-pour-vos-trajets-dans-les-transports-en-commun), relevé le 5 décembre 2026 ; ligne 7813 au référentiel d'IDFM (C02893, « prochainement active »). Limité aux pages des lignes 5154 et 7813 (clé « lines »), jusqu'à un mois après la mise en service."
   }
  ]
 }

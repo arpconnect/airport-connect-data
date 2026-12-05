@@ -54,10 +54,14 @@ def _csv(rows: list) -> str:
 
 
 def make_gtfs(path: Path, with_transfers: bool = True, removed: tuple = (), end: str = "20260710",
-              route_removed: dict | None = None) -> None:
+              route_removed: dict | None = None, route_dates: dict | None = None, absent: tuple = ()) -> None:
     """Ligne X (ville → aéroport, et retour) et ligne Y (ville → banlieue, sans aéroport), tous les jours du 1er juillet
-    2026 à [end]. [removed] retire des jours à toutes les lignes, [route_removed] à une seule (route_id → dates)."""
-    route_removed = route_removed or {}
+    2026 à [end]. [removed] retire des jours à toutes les lignes, [route_removed] à une seule (route_id → dates),
+    [route_dates] borne une ligne (route_id → (premier, dernier jour)) ; les lignes de [absent] ne sont pas publiées."""
+    route_removed = dict(route_removed or {})
+    route_dates = route_dates or {}
+    for r in route_dates:
+        route_removed.setdefault(r, ())
     stops = [
         {"stop_id": "ZC", "stop_name": "Gare Centrale", "stop_lat": "48.88", "stop_lon": "2.35", "location_type": "1", "parent_station": ""},
         {"stop_id": "C1", "stop_name": "Gare Centrale", "stop_lat": "48.88", "stop_lon": "2.35", "location_type": "0", "parent_station": "ZC"},
@@ -71,6 +75,8 @@ def make_gtfs(path: Path, with_transfers: bool = True, removed: tuple = (), end:
     trips, times = [], []
 
     def trip(tid, route, direction, headsign, calls):
+        if route in absent:
+            return
         trips.append({"route_id": route, "service_id": f"S_{route}" if route in route_removed else "S", "trip_id": tid, "trip_headsign": headsign, "direction_id": direction})
         for i, (sp, t) in enumerate(calls):
             times.append({"trip_id": tid, "arrival_time": t, "departure_time": t, "stop_id": sp, "stop_sequence": str(i + 1),
@@ -86,17 +92,20 @@ def make_gtfs(path: Path, with_transfers: bool = True, removed: tuple = (), end:
     trip("Z3", "RZ", "0", "AERO", [("C1", "24:40:00"), ("A1", "25:10:00")])
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("agency.txt", _csv([{"agency_id": "A", "agency_name": "Réseau test", "agency_url": "https://example.org", "agency_timezone": "Europe/Paris"}]))
-        z.writestr("routes.txt", _csv([
+        z.writestr("routes.txt", _csv([r for r in [
             {"route_id": "RX", "agency_id": "A", "route_short_name": "X", "route_long_name": "Ligne X", "route_type": "3", "route_color": "112233", "route_text_color": "FFFFFF"},
             {"route_id": "RY", "agency_id": "A", "route_short_name": "Y", "route_long_name": "Ligne Y", "route_type": "3", "route_color": "445566", "route_text_color": "FFFFFF"},
-            {"route_id": "RZ", "agency_id": "A", "route_short_name": "Z", "route_long_name": "Ligne Z", "route_type": "3", "route_color": "778899", "route_text_color": "FFFFFF"}]))
+            {"route_id": "RZ", "agency_id": "A", "route_short_name": "Z", "route_long_name": "Ligne Z", "route_type": "3", "route_color": "778899", "route_text_color": "FFFFFF"}]
+            if r["route_id"] not in absent]))
         z.writestr("stops.txt", _csv(stops))
         z.writestr("trips.txt", _csv(trips))
         z.writestr("stop_times.txt", _csv(times))
         services = ["S"] + [f"S_{r}" for r in sorted(route_removed)]
+        def bounds(sid):
+            return route_dates.get(sid[2:], ("20260701", end)) if sid.startswith("S_") else ("20260701", end)
         z.writestr("calendar.txt", _csv([{"service_id": sid, "monday": "1", "tuesday": "1", "wednesday": "1", "thursday": "1",
-                                          "friday": "1", "saturday": "1", "sunday": "1", "start_date": "20260701", "end_date": end}
-                                         for sid in services]))
+                                          "friday": "1", "saturday": "1", "sunday": "1", "start_date": bounds(sid)[0],
+                                          "end_date": bounds(sid)[1]} for sid in services]))
         exceptions = [(sid, d) for sid in services for d in removed] + \
                      [(f"S_{r}", d) for r, days in sorted(route_removed.items()) for d in days]
         z.writestr("calendar_dates.txt", "service_id,date,exception_type\n" + "".join(f"{sid},{d},2\n" for sid, d in exceptions))
@@ -416,6 +425,72 @@ def main() -> int:
         prev.pop("trips_by_day")
         bt.compare_previous({"counts": prev}, now["counts"], r, active, date(2026, 7, 3))
         check("manifeste précédent sans relevé jour par jour : pas de comparaison", r.errors, [])
+
+        # Lignes datées (R-14, 5 décembre 2026) : X remplacée par Y, X jusqu'au 9 juillet, Y dès le 10 juillet.
+        dated = copy.deepcopy(LINES)
+        lx, ly = (next(l for l in dated["lines"] if l["id"] == c) for c in ("BUS_X", "BUS_Y"))
+        lx.update(service_until="2026-07-09", successor="BUS_Y")
+        ly["service_from"] = "2026-07-10"
+        swap_early = tmp / "swap-early.zip"      # Y pas encore publiée
+        swap_pub = tmp / "swap-pub.zip"          # Y publiée avant son premier jour, X jusqu'au 9
+        swap_after = tmp / "swap-after.zip"      # après la bascule : X n'est plus publiée
+        make_gtfs(swap_early, end="20260731", route_dates={"RX": ("20260701", "20260709")}, absent=("RY",))
+        make_gtfs(swap_pub, end="20260731", route_dates={"RX": ("20260701", "20260709"), "RY": ("20260710", "20260731")})
+        make_gtfs(swap_after, end="20260731", route_dates={"RY": ("20260710", "20260731")}, absent=("RX",))
+
+        def run_dated(gtfs_zip, name, today, doc=dated):
+            report = bt.Report()
+            seen = bt.dated_lines(doc, gtfs_zip, today, report)
+            result = bt.build_db(tmp / f"{name}.sqlite", gtfs_zip, seen, PLACES, ADJ, report, today)
+            return report, result, {l["id"]: l["state"] for l in seen["lines"]}
+
+        rep, res, states = run_dated(swap_early, "swap-early", date(2026, 7, 3))
+        check("ligne datée pas encore publiée : en attente, sans erreur",
+              (states["BUS_Y"], [e["code"] for e in rep.errors]), ("pending", []))
+        check("ligne datée pas encore publiée : avertissement daté",
+              [w["detail"] for w in rep.warnings if w["code"] == "line_not_yet_published"],
+              [{"line": "BUS_Y", "route_id": "RY", "service_from": "2026-07-10", "days_left": 7}])
+        check("fin au dernier jour déclaré : pas d'alerte de fin de service",
+              [w["detail"]["line"] for w in rep.warnings if w["code"] == "line_service_ends"], [])
+        rep, res, states = run_dated(swap_pub, "swap-pub", date(2026, 7, 3))
+        check("ligne datée publiée avant son premier jour : en service, sans erreur",
+              (states["BUS_Y"], [e["code"] for e in rep.errors]), ("active", []))
+        check("ligne datée publiée : les jours avant son premier trajet ne sont pas des trous",
+              [w["detail"] for w in rep.warnings if w["code"] == "line_days_missing"], [])
+        con = sqlite3.connect(tmp / "swap-pub.sqlite")
+        check("ligne datée publiée : premier jour annoncé dans meta",
+              json.loads(con.execute("SELECT value FROM meta WHERE key='line_service_from'").fetchone()[0]),
+              {"BUS_Y": "2026-07-10"})
+        check("ligne datée publiée : trajets de X et de Y dans la base",
+              con.execute("SELECT COUNT(DISTINCT line_id) FROM pattern").fetchone()[0], 3)
+        con.close()
+        rep, res, states = run_dated(swap_pub, "swap-pub-10", date(2026, 7, 10))
+        con = sqlite3.connect(tmp / "swap-pub-10.sqlite")
+        check("le jour de la bascule : X n'est plus suivie, Y n'est plus annoncée",
+              (states["BUS_X"], [e["code"] for e in rep.errors],
+               con.execute("SELECT COUNT(*) FROM meta WHERE key='line_service_from'").fetchone()[0],
+               sorted(r[0] for r in con.execute("SELECT code FROM line"))), ("ended", [], 0, ["BUS_Y", "BUS_Z"]))
+        con.close()
+        rep, res, states = run_dated(swap_after, "swap-after", date(2026, 7, 10))
+        check("après la bascule, X absente du GTFS : aucune erreur", [e["code"] for e in rep.errors], [])
+        rep, res, states = run_dated(swap_early, "swap-late", date(2026, 7, 10))
+        check("premier jour arrivé sans publication : la publication est bloquée",
+              [e["detail"] for e in rep.errors if e["code"] == "route_missing"], [{"line": "BUS_Y", "route_id": "RY"}])
+        other = copy.deepcopy(dated)
+        next(l for l in other["lines"] if l["id"] == "BUS_X")["service_until"] = "2026-07-08"
+        rep, res, states = run_dated(swap_pub, "swap-mismatch", date(2026, 7, 3), other)
+        check("fin publiée différente du dernier jour déclaré : alerte de fin de service",
+              [w["detail"]["line"] for w in rep.warnings if w["code"] == "line_service_ends"], ["BUS_X"])
+
+        # Message limité à des lignes (clé « lines », 5 décembre 2026)
+        base_notice = {"id": "n", "sectors": ["ROISSY"], "screens": ["line"], "title": {"fr": "T", "en": "T"},
+                       "body": {"fr": "B", "en": "B"}, "end": "2026-08-01T00:00"}
+        r = bt.Report()
+        out = bt.notices_for_base([base_notice | {"lines": ["BUS_X"]}], date(2026, 7, 3), r, {"BUS_X", "BUS_Y"})
+        check("message limité à une ligne connue : publié avec ses lignes", ([n.get("lines") for n in out], r.errors), ([["BUS_X"]], []))
+        r = bt.Report()
+        bt.notices_for_base([base_notice | {"lines": ["BUS_INCONNUE"]}], date(2026, 7, 3), r, {"BUS_X"})
+        check("message limité à une ligne inconnue : bloque la publication", [e["code"] for e in r.errors], ["notice_invalid"])
 
         # GTFS sans transfers.txt : publication possible, alerte, table vide (R-119).
         bare = tmp / "sans-correspondances.zip"
