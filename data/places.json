@@ -161,6 +161,21 @@
     "decided_on": "2026-12-05"},
    {"stop": "IDFM:7958", "gtfs_name": "Hôtel de ville / Mairie", "name": "Hôtel de Ville",
     "reason": "Nom simplifié (N42 ; aussi 148 et 247, même quai) (demande de Julien du 5 décembre 2026).",
+    "decided_on": "2026-12-05"},
+   {"stop": "IDFM:413250", "gtfs_name": "Aéroport Orly 4", "name": "Aéroport d'Orly 4",
+    "reason": "Nom de l'aéroport écrit en entier (5154, N22) (demande de Julien du 5 décembre 2026 : nom de l'aéroport écrit en entier, étendu aux autres quais d'Orly pour la cohérence).",
+    "decided_on": "2026-12-05"},
+   {"stop": "IDFM:423013", "gtfs_name": "Aéroport Orly 4", "name": "Aéroport d'Orly 4",
+    "reason": "Nom de l'aéroport écrit en entier (4121) (demande de Julien du 5 décembre 2026 : nom de l'aéroport écrit en entier, étendu aux autres quais d'Orly pour la cohérence).",
+    "decided_on": "2026-12-05"},
+   {"stop": "IDFM:423905", "gtfs_name": "Aéroport Orly 4", "name": "Aéroport d'Orly 4",
+    "reason": "Nom de l'aéroport écrit en entier (480) (demande de Julien du 5 décembre 2026 : nom de l'aéroport écrit en entier, étendu aux autres quais d'Orly pour la cohérence).",
+    "decided_on": "2026-12-05"},
+   {"stop": "IDFM:472099", "gtfs_name": "Aéroport Orly 1-2-3 - C1", "name": "Aéroport d'Orly 1-2-3 - C1",
+    "reason": "Nom de l'aéroport écrit en entier (480) (demande de Julien du 5 décembre 2026 : nom de l'aéroport écrit en entier, étendu aux autres quais d'Orly pour la cohérence).",
+    "decided_on": "2026-12-05"},
+   {"stop": "IDFM:472331", "gtfs_name": "Aéroport Orly 4 - N7", "name": "Aéroport d'Orly 4 - N7",
+    "reason": "Nom de l'aéroport écrit en entier (N22, 4121) (demande de Julien du 5 décembre 2026 : nom de l'aéroport écrit en entier, étendu aux autres quais d'Orly pour la cohérence).",
     "decided_on": "2026-12-05"}
   ]
  },
@@ -183,7 +198,8 @@
        {"line": "BUS_9517", "stop_area": "IDFM:490784", "name": "Saint-Denis - Pleyel", "outside_city": true},
        {"line": "ORLYVAL", "stop_area": "IDFM:69759", "name": "Antony", "outside_city": true},
        {"line": "BUS_183", "stop_area": "IDFM:69852", "name": "Choisy-le-Roi", "outside_city": true},
-       {"line": "BUS_7813", "stop_area": "IDFM:63812", "name": "Saint-Quentin en Yvelines - Montigny-le-Bretonneux", "outside_city": true}
+       {"line": "BUS_5154", "stop_area": "IDFM:63244", "name": "Massy - Palaiseau", "outside_city": true},
+       {"line": "BUS_7813", "stop_area": "IDFM:63244", "name": "Massy - Palaiseau", "outside_city": true}
      ]},
     {"id": "cdg-t1", "kind": "airport", "sector": "ROISSY", "label_fr": "Terminal 1", "label_en": "Terminal 1", "short_label": "T1",
      "stop_areas": ["IDFM:69212"], "stop_points": []},

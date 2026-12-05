@@ -558,7 +558,15 @@ def app_simulation() -> None:
     hhmm = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
     for ln in doc["lines"]:
         lid = ln["id"]
-        check(f, f"{lid} : ligne future du référentiel ou absente", lines.get(lid, {}).get("state", "future"), "future")
+        # Ligne future, absente du référentiel (15), ou en service datée (service_from, R-14) en attendant sa publication par
+        # IDFM (7813, 5 décembre 2026) : sa carte « À venir » cède la place à la vraie dès que la base la donne en service.
+        ref = lines.get(lid, {})
+        dated = ref.get("state") == "active" and bool(ref.get("service_from"))
+        check(f, f"{lid} : ligne future du référentiel, absente, ou en service datée",
+              "future" if dated else ref.get("state", "future"), "future")
+        if dated:
+            check(f, f"{lid} : mise en service du tracé = premier jour du référentiel",
+                  [ph["opening"] for ph in ln["phases"]][:1], [ref["service_from"]])
         check(f, f"{lid} : nom et mode", bool(ln.get("name")) and ln.get("app_type") in {l["app_type"] for l in lines.values()}, True)
         check(f, f"{lid} : groupe", ln.get("group"), "GPE" if lid.startswith("METRO_") else None)
         check(f, f"{lid} : note de l'onglet Trafic en français et en anglais",
