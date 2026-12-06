@@ -1,0 +1,54 @@
+# Surveillance des dates d'ouverture annoncées par les exploitants (spec R-135) : pour chaque page « Avant-première »
+# de data/upcoming.json qui déclare une surveillance (« watch »), relit la page de l'exploitant et vérifie que la date
+# annoncée y figure encore. Sinon, ouvre une alerte « alerte-ligne » (clé upcoming_date_missing:<ligne>) : la page de
+# l'application est à revérifier et à corriger dans data/upcoming.json. L'alerte se referme d'elle-même quand la date
+# revient (ou que la surveillance est revue). Une page injoignable n'ouvre ni ne referme rien : elle est signalée dans
+# le résumé du traitement. Une requête par page surveillée et par jour. Sans secret.
+name: upcoming-watch
+
+on:
+  schedule:
+    - cron: "23 6 * * *"      # chaque jour à 06:23 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write              # alertes de lignes (D-5)
+
+concurrency:
+  group: upcoming-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Vérifier l'outil
+        run: |
+          python3 -I tests/test_watch_upcoming.py
+          python3 -I tests/test_line_alerts.py
+
+      - name: Relire les pages des exploitants
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I tools/pipeline/watch_upcoming.py --repo "${{ github.repository }}" --report watch.json
+          python3 -I - <<'EOF'
+          import json, os
+          rows = json.load(open("watch.json"))["watch"]
+          labels = {"ok": "date trouvée", "missing": "date absente (alerte)", "unreachable": "page injoignable"}
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
+              s.write("| Ligne | Page | État |\n|---|---|---|\n")
+              for r in rows:
+                  s.write(f"| {r['line']} | {r['url']} | {labels[r['state']]} |\n")
+          for r in rows:
+              if r["state"] == "unreachable":
+                  print(f"::warning title=Page injoignable::{r['line']} : {r['url']} ({r.get('error')})")
+          EOF

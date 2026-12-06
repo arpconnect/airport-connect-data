@@ -212,6 +212,56 @@ def main() -> int:
               [(w["code"], w["detail"]["line"]) for w in report.warnings if w["code"] == "future_line_published"],
               [("future_line_published", "METRO_X")])
 
+        # Pages « Avant-première » (R-135, 6 décembre 2026) : publiées dans meta sans « watch » ; mal formées, elles
+        # bloquent ; celle d'une ligne passée en service n'est plus publiée (avertissement).
+        T = lambda t: {"fr": t, "en": t}
+        side = {"eyebrow": T("AUJOURD'HUI"), "chain": ["BUS_X"], "caption": T("depuis A"), "time": T("20 min"),
+                "time_note": T("avec arrêts"), "price": None, "price_note": None}
+        page = {"line": "METRO_X", "accent": "#00A092", "title": T("A ↔ B"), "subtitle": T("Métro"),
+                "opening": {"date": "2027-03-28", "heading": T("Ouverture"), "note": None},
+                "milestones": [{"state": "done", "when": T("Mars 2026"), "what": T("Fait")},
+                               {"state": "opening", "when": T("28 mars 2027"), "what": T("Ouverture")}],
+                "stations": [{"name": "A", "detail": T("a"), "section": "first", "major": True, "lines": ["BUS_X"],
+                              "others": [{"label": T("TGV"), "shape": "rect"}]},
+                             {"name": "B", "detail": T("b"), "section": "later", "major": False, "lines": [], "others": []}],
+                "facts": [], "legend": [], "change": {"notice": None, "intro": T("Entre A et B"), "footnote": T("Note"),
+                                                      "today": side, "future": dict(side, chain=["METRO_X"])},
+                "sources": [{"title": T("Source"), "url": "https://exemple.fr"}], "checked_on": "2026-12-06",
+                "watch": [{"url": "https://exemple.fr", "expect_any": ["28 mars 2027"]}]}
+        def upcoming(doc, lines_doc, name):
+            pl = copy.deepcopy(PLACES)
+            pl["_upcoming"] = doc
+            rep_u = bt.Report()
+            bt.build_db(tmp / f"{name}.sqlite", gtfs, lines_doc, pl, ADJ, rep_u, None)
+            if rep_u.errors:
+                return rep_u, None
+            con = sqlite3.connect(tmp / f"{name}.sqlite")
+            row = con.execute("SELECT value FROM meta WHERE key = 'upcoming'").fetchone()
+            con.close()
+            return rep_u, json.loads(row[0]) if row else None
+        doc_u = {"schema": "airport-connect/upcoming@1", "pages": [page]}
+        rep_u, got = upcoming(doc_u, lines_future, "upcoming")
+        check("avant-première : page publiée dans meta, sans « watch »",
+              ([e["code"] for e in rep_u.errors], [p_["line"] for p_ in got], "watch" in got[0]), ([], ["METRO_X"], False))
+        bad = copy.deepcopy(doc_u)
+        bad["pages"][0]["milestones"].reverse()
+        bad["pages"][0]["stations"][0]["lines"] = ["BUS_INCONNUE"]
+        rep_u, got = upcoming(bad, lines_future, "upcoming-bad")
+        check("avant-première : page mal formée, publication bloquée",
+              [(e["code"], e["detail"]["page"], len(e["detail"]["problems"])) for e in rep_u.errors], [("upcoming_invalid", "METRO_X", 2)])
+        year = copy.deepcopy(doc_u)
+        year["pages"][0]["opening"]["date"] = "2027"
+        rep_u, got = upcoming(year, lines_future, "upcoming-year")
+        check("avant-première : étape « opening » refusée sans jour fixé",
+              [e["detail"]["problems"] for e in rep_u.errors], [["étape « opening » : une seule, en dernier, pour un jour fixé"]])
+        opened = copy.deepcopy(lines_future)
+        opened["lines"][-1].update(state="active", idfm_route_id="RZ", gtfs={"short_name": "Z"})
+        opened["lines"] = [l for l in opened["lines"] if l["id"] != "BUS_Z"]
+        rep_u, got = upcoming(doc_u, opened, "upcoming-active")
+        check("avant-première : ligne passée en service, page retirée avec un avertissement",
+              ([e["code"] for e in rep_u.errors], got, [w["detail"] for w in rep_u.warnings if w["code"] == "upcoming_page_line_active"]),
+              ([], None, [{"line": "METRO_X"}]))
+
         # Messages d'information (R-108) : publiés dans meta tant qu'ils ne sont pas terminés ; mal formés, ils bloquent.
         notice = {"id": "n1", "sectors": ["ROISSY"], "screens": ["search", "plan"], "title": {"fr": "Titre", "en": "Title"},
                   "body": {"fr": "Texte", "en": "Text"}, "start": "2026-07-01T00:00", "end": "2026-07-31T23:59"}

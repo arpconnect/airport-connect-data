@@ -38,6 +38,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import line_dates  # noqa: E402
+import upcoming_pages  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "schema" / "timetable.sql"
@@ -98,6 +99,10 @@ def load_inputs(data_dir: Path):
     notices_path = data_dir / "notices.json"
     if notices_path.exists():
         places["_notices"] = json.loads(notices_path.read_text(encoding="utf-8")).get("notices", [])
+    # Pages « Avant-première » des lignes à venir (R-135) : même canal, fichier à part.
+    upcoming_path = data_dir / "upcoming.json"
+    if upcoming_path.exists():
+        places["_upcoming"] = json.loads(upcoming_path.read_text(encoding="utf-8"))
     return lines, places, adjustments
 
 
@@ -332,6 +337,16 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
     notices = notices_for_base(places_doc.get("_notices") or [], today, report, {l["id"] for l in lines_doc["lines"]})
     if notices:
         meta["notices"] = json.dumps(notices, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    # Pages « Avant-première » (R-135) : une page mal formée bloque la publication, comme un message (R-108) ; la
+    # page d'une ligne passée en service n'est plus publiée (avertissement : à retirer de data/upcoming.json).
+    pages, page_errors, page_active = upcoming_pages.pages_for_base(
+        places_doc.get("_upcoming"), {l["id"]: l["state"] for l in lines_doc["lines"]})
+    for e in page_errors:
+        report.error("upcoming_invalid", e)
+    for code in page_active:
+        report.warn("upcoming_page_line_active", {"line": code})
+    if pages:
+        meta["upcoming"] = json.dumps(pages, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     cur.executemany("INSERT INTO meta VALUES (?,?)", sorted(meta.items()))
 
     # Lignes (ordre déterministe : code)
@@ -837,7 +852,8 @@ def inputs_sha256(data_dir: Path) -> str:
     Le traitement quotidien reconstruit la base quand elle change, même si le GTFS n'a pas bougé."""
     h = hashlib.sha256()
     for path in (data_dir / "lines.json", data_dir / "places.json", data_dir / "adjustments.json",
-                 data_dir / "notices.json", SCHEMA_PATH, Path(__file__).resolve()):
+                 data_dir / "notices.json", data_dir / "upcoming.json", SCHEMA_PATH, Path(__file__).resolve(),
+                 Path(__file__).resolve().parent / "upcoming_pages.py", Path(__file__).resolve().parent / "line_dates.py"):
         if not path.exists():
             continue
         h.update(path.name.encode("utf-8") + b"\0" + path.read_bytes() + b"\0")

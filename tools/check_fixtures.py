@@ -254,10 +254,37 @@ def data_files() -> None:
           [p["id"] for p in places if p.get("kind") == "city"] == [places[0]["id"]], True)
     terminal_names(json.loads((ROOT / "data" / "places.json").read_text(encoding="utf-8")).get("terminal_names"), places, ids)
     adjustments(ids_lines=lines)
+    upcoming_pages_file(lines)
     plans_sources(lines)
     design_tokens(lines)
     embedded_font()
     android_resources()
+
+
+def upcoming_pages_file(lines: dict) -> None:
+    """Pages « Avant-première » (R-135) : règles du générateur (tools/pipeline/upcoming_pages.py), une page par ligne
+    à venir que l'application simule (sa carte « À venir » l'ouvre) ; rappel quand la vérification date de plus d'un
+    mois."""
+    path = ROOT / "data" / "upcoming.json"
+    if not path.exists():
+        return
+    sys.path.insert(0, str(ROOT / "tools" / "pipeline"))
+    import upcoming_pages  # noqa: E402
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    states = {k: v["state"] for k, v in lines.items()}
+    pages, errors, active = upcoming_pages.pages_for_base(doc, states)
+    for e in errors:
+        check("upcoming.json", f"page {e['page']}", e["problems"], [])
+    check("upcoming.json", "aucune page d'une ligne passée en service", active, [])
+    sim_path = ROOT / "app/src/main/assets/simulation/lines.json"
+    if sim_path.exists():
+        simulated = {l["id"] for l in json.loads(sim_path.read_text(encoding="utf-8"))["lines"]}
+        check("upcoming.json", "pages de lignes simulées (ouvertes par leur carte « À venir »)",
+              sorted(p["line"] for p in pages if p["line"] not in simulated), [])
+    for p in doc.get("pages") or []:
+        checked = p.get("checked_on")
+        if checked and _iso_required(checked) and (date.today() - date.fromisoformat(checked)).days > 31:
+            notes.append(f"page « Avant-première » {p.get('line')} vérifiée le {checked} : à revoir (data/upcoming.json)")
 
 
 def plans_sources(lines: dict) -> None:
@@ -433,6 +460,20 @@ def embedded_font() -> None:
     shown += [a.get(k) for a in adj for k in ("title_fr", "summary_fr")]
     shown += [s_.get(k) for a in adj for s_ in a.get("not_served", []) for k in ("direction_label", "replacement_label")]
     shown += [st.get("sample") for g in tokens["type"]["groups"] for st in g["styles"]]
+    # Pages « Avant-première » (R-135) : tous leurs textes s'affichent, titres des sources compris.
+    up = ROOT / "data" / "upcoming.json"
+    if up.exists():
+        def texts(v):
+            if isinstance(v, str):
+                yield v
+            elif isinstance(v, dict):
+                for k, x in v.items():
+                    if k not in ("url", "watch", "line", "state", "section", "shape", "accent", "checked_on", "date", "chain", "lines"):
+                        yield from texts(x)
+            elif isinstance(v, list):
+                for x in v:
+                    yield from texts(x)
+        shown += list(texts(json.loads(up.read_text(encoding="utf-8"))["pages"]))
     shown = [t for t in shown if t]
     check("design/fonts", "textes affichés recensés", len(shown) > 100, True)
     missing = sorted({c for t in shown for c in t if not any(a <= ord(c) <= b for a, b in cover)})

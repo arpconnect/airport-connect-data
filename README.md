@@ -18,6 +18,8 @@ Adresses publiques :
 
 Un relevé temporaire du temps réel (workflow `siri-survey`, jusqu'à la date de fin de `data/siri-survey.json`) publie ses mesures sur la branche `releve-siri` : `summary.md` pour la synthèse, `state.json.gz` pour le détail des courses suivies.
 
+Les pages « Avant-première » des lignes à venir (`data/upcoming.json`) partent avec la base d'horaires. Le workflow `upcoming-watch` relit chaque jour la page de l'exploitant qui annonce leur date d'ouverture et ouvre une issue `alerte-ligne` si cette date n'y figure plus.
+
 Les traitements (`.github/workflows/`) tournent chaque jour sur GitHub Actions. Ils ne publient que si les contrôles bloquants passent ; sinon, la version précédente reste en ligne.
 
 ## Source et licence des données
