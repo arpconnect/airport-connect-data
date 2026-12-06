@@ -254,6 +254,23 @@ def main() -> int:
         rep_u, got = upcoming(year, lines_future, "upcoming-year")
         check("avant-première : étape « opening » refusée sans jour fixé",
               [e["detail"]["problems"] for e in rep_u.errors], [["étape « opening » : une seule, en dernier, pour un jour fixé"]])
+        prov = copy.deepcopy(doc_u)
+        del prov["pages"][0]["milestones"][-1]
+        prov["pages"][0]["opening"].update(date="2027", provisional=True)
+        rep_u, got = upcoming(prov, lines_future, "upcoming-prov")
+        check("avant-première : date prévisionnelle sans précision refusée (l'astérisque renvoie à « note »)",
+              [e["detail"]["problems"] for e in rep_u.errors],
+              [["ouverture prévisionnelle : précision « note » à laquelle renvoie l'astérisque"]])
+        prov["pages"][0]["opening"]["note"] = T("Date prévisionnelle, sous réserve de confirmation de la part de l'exploitant.")
+        prov["pages"][0]["milestones"][0]["detail"] = T("Précision")
+        rep_u, got = upcoming(prov, lines_future, "upcoming-prov-ok")
+        check("avant-première : date prévisionnelle avec précision et étape précisée, publiées",
+              ([e["code"] for e in rep_u.errors], got[0]["opening"]["provisional"], got[0]["milestones"][0]["detail"]["fr"]),
+              ([], True, "Précision"))
+        prov["pages"][0]["milestones"][0]["detail"] = {"fr": "Précision"}
+        rep_u, got = upcoming(prov, lines_future, "upcoming-detail-bad")
+        check("avant-première : précision d'étape sans anglais refusée",
+              [e["detail"]["problems"] for e in rep_u.errors], [["étapes : état, texte, date, précision"]])
         opened = copy.deepcopy(lines_future)
         opened["lines"][-1].update(state="active", idfm_route_id="RZ", gtfs={"short_name": "Z"})
         opened["lines"] = [l for l in opened["lines"] if l["id"] != "BUS_Z"]

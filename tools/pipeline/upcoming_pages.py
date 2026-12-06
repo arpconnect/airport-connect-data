@@ -51,9 +51,12 @@ def page_problems(p: dict, line_states: dict) -> list[str]:
     exact = _day(op.get("date"))
     need(exact is not None or (isinstance(op.get("date"), str) and bool(YEAR.match(op["date"]))), "ouverture AAAA-MM-JJ ou AAAA")
     need(_text(op.get("heading")) and _opt_text(op.get("note")), "ouverture : intitulé et note")
+    need(isinstance(op.get("provisional", False), bool) and (not op.get("provisional") or _text(op.get("note"))),
+         "ouverture prévisionnelle : précision « note » à laquelle renvoie l'astérisque")
     ms = p.get("milestones") or []
-    need(bool(ms) and all(m.get("state") in STATES and _text(m.get("what")) and _opt_text(m.get("when")) for m in ms),
-         "étapes : état, texte, date")
+    need(bool(ms) and all(m.get("state") in STATES and _text(m.get("what")) and _opt_text(m.get("when"))
+                          and _opt_text(m.get("detail")) for m in ms),
+         "étapes : état, texte, date, précision")
     openings = [m for m in ms if m.get("state") == "opening"]
     need(not openings or (exact is not None and len(openings) == 1 and ms[-1] is openings[0]),
          "étape « opening » : une seule, en dernier, pour un jour fixé")

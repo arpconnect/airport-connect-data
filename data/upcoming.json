@@ -1,6 +1,6 @@
 {
  "schema": "airport-connect/upcoming@1",
- "description": "Pages « Avant-première » des lignes à venir (spec R-135, 6 décembre 2026, maquettes validées par Julien le 2 décembre 2026) : publiées avec la base d'horaires (clé « upcoming » de la table meta, sans changement de schéma), elles se corrigent sans nouvelle version de l'application. Une page par ligne à venir du référentiel (« line ») ; sans page, la carte « À venir » ne s'ouvre pas. Textes en français et en anglais. « opening.date » : AAAA-MM-JJ (jour fixé par l'exploitant : cadre plein et compte à rebours, sans étiquette) ou AAAA (année : cadre et étiquette « Date annoncée » en pointillé). Étapes : « done » (fait), « next » (à venir ; la première est « prochaine étape »), « opening » (ouverture au jour fixé). Gares : « section » « first » (premier tronçon, tracé plein) ou « later » (prolongement, tracé pointillé) ; « lines » : lignes du référentiel (pastille à leurs couleurs) ; « others » : lignes hors de l'application, dessinées au contour. Comparatif « change » : aujourd'hui, puis à l'ouverture. « watch » : pages de l'exploitant où la date doit figurer, relues chaque jour (tools/pipeline/watch_upcoming.py) ; une date absente ouvre une alerte.",
+ "description": "Pages « Avant-première » des lignes à venir (spec R-135, 6 décembre 2026, maquettes validées par Julien le 2 décembre 2026) : publiées avec la base d'horaires (clé « upcoming » de la table meta, sans changement de schéma), elles se corrigent sans nouvelle version de l'application. Une page par ligne à venir du référentiel (« line ») ; sans page, la carte « À venir » ne s'ouvre pas. Textes en français et en anglais. « opening.date » : AAAA-MM-JJ (jour fixé par l'exploitant : cadre plein, le compte à rebours à la place de la date) ou AAAA (année : cadre en pointillé) ; « provisional » : date prévisionnelle, marquée d'un astérisque qui renvoie à la précision « note ». Étapes : « done » (fait), « next » (à venir ; la première est la prochaine étape), « opening » (ouverture au jour fixé), avec leur date (« when ») et, au besoin, une précision (« detail »). Gares : « section » « first » (premier tronçon, tracé plein) ou « later » (prolongement, tracé pointillé) ; « lines » : lignes du référentiel (pastille à leurs couleurs) ; « others » : lignes hors de l'application, dessinées au contour. Comparatif « change » : aujourd'hui, puis à l'ouverture. « watch » : pages de l'exploitant où la date doit figurer, relues chaque jour (tools/pipeline/watch_upcoming.py) ; une date absente ouvre une alerte.",
  "pages": [
   {
    "line": "CDG_EXPRESS",
@@ -10,7 +10,7 @@
    "opening": {
     "date": "2027-03-28",
     "heading": {"fr": "Ouverture", "en": "Opening"},
-    "note": {"fr": "Les 13 rames sont livrées depuis le 16 novembre 2026.", "en": "All 13 trains have been delivered since 16 November 2026."}
+    "note": null
    },
    "milestones": [
     {"state": "done", "when": {"fr": "Mars 2026", "en": "March 2026"}, "what": {"fr": "Certificat de sécurité obtenu", "en": "Safety certificate obtained"}},
@@ -23,16 +23,15 @@
     {"name": "Gare de l'Est", "detail": {"fr": "Paris 10e", "en": "Paris 10th"}, "section": "first", "major": true,
      "lines": [],
      "others": [{"label": {"fr": "4", "en": "4"}, "shape": "round"}, {"label": {"fr": "5", "en": "5"}, "shape": "round"},
-                {"label": {"fr": "7", "en": "7"}, "shape": "round"}, {"label": {"fr": "P", "en": "P"}, "shape": "square"},
-                {"label": {"fr": "Gare du Nord à 500 m", "en": "Gare du Nord 500 m away"}, "shape": "rect"}],
+                {"label": {"fr": "7", "en": "7"}, "shape": "round"}, {"label": {"fr": "P", "en": "P"}, "shape": "square"}],
      "run_after": {"fr": "20 min sans arrêt", "en": "20 min non-stop"}},
     {"name": "Aéroport CDG 2 - Terminal 2", "detail": {"fr": "CDG · Terminaux 3 à 7", "en": "CDG · Terminals 3 to 7"}, "section": "first", "major": true,
      "lines": ["RER_B", "CDGVAL"],
      "others": [{"label": {"fr": "TGV", "en": "TGV"}, "shape": "rect"}]}
    ],
    "facts": [
-    {"label": {"fr": "Fréquence", "en": "Frequency"}, "value": {"fr": "Toutes les 15 min, 7 j/7", "en": "Every 15 min, 7 days a week"}},
-    {"label": {"fr": "Amplitude", "en": "Service hours"}, "value": {"fr": "05:01 – 00:08", "en": "05:01 – 00:08"}}
+    {"label": {"fr": "Fréquence", "en": "Frequency"}, "value": {"fr": "Toutes les 15 min, 7/7", "en": "Every 15 min, 7/7"}},
+    {"label": {"fr": "Amplitude", "en": "Service hours"}, "value": {"fr": "05:00 – 00:10", "en": "05:00 – 00:10"}}
    ],
    "legend": [],
    "change": {
@@ -69,12 +68,14 @@
    "subtitle": {"fr": "Métro · Exploitant désigné : Keolis", "en": "Metro · Designated operator: Keolis"},
    "opening": {
     "date": "2027",
+    "provisional": true,
     "heading": {"fr": "Ouverture du premier tronçon", "en": "Opening of the first section"},
-    "note": {"fr": "Le jour précis n'est pas encore annoncé.", "en": "The exact day has not been announced yet."}
+    "note": {"fr": "Date prévisionnelle, sous réserve de confirmation de la part de l'exploitant.", "en": "Provisional date, subject to confirmation by the operator."}
    },
    "milestones": [
-    {"state": "done", "when": {"fr": "13 octobre 2026", "en": "13 October 2026"}, "what": {"fr": "Ligne remise à l'exploitant", "en": "Line handed over to the operator"}},
-    {"state": "next", "when": null, "what": {"fr": "Marche à blanc, deux mois sans voyageurs", "en": "Trial run, two months without passengers"}},
+    {"state": "done", "when": {"fr": "Depuis 2025", "en": "Since 2025"}, "what": {"fr": "Finalisation, essais techniques", "en": "Finishing works, technical testing"}},
+    {"state": "done", "when": {"fr": "Novembre 2026", "en": "November 2026"}, "what": {"fr": "Report de l'ouverture", "en": "Opening postponed"},
+     "detail": {"fr": "Problèmes techniques : la marche à blanc, sans voyageurs, n'a pas pu démarrer.", "en": "Technical issues: the trial run without passengers could not start."}},
     {"state": "next", "when": {"fr": "2027", "en": "2027"}, "what": {"fr": "Ouverture Massy - Palaiseau ↔ Christ de Saclay", "en": "Opening Massy - Palaiseau ↔ Christ de Saclay"}},
     {"state": "next", "when": {"fr": "2027", "en": "2027"}, "what": {"fr": "Jusqu'à l'Aéroport d'Orly", "en": "Extension to Orly Airport"}},
     {"state": "next", "when": {"fr": "2030", "en": "2030"}, "what": {"fr": "Jusqu'à Versailles - Chantiers", "en": "Extension to Versailles - Chantiers"}}
@@ -116,6 +117,8 @@
    "sources": [
     {"title": {"fr": "Mobily-Cités : la ligne 18 décroche du calendrier, pas avant fin janvier 2027", "en": "Mobily-Cités: line 18 slips off schedule, not before late January 2027"}, "url": "https://mobilycites.com/grand-paris-express-la-ligne-18-decroche-du-calendrier/"},
     {"title": {"fr": "La Gazette France (AFP), 23 novembre 2026 : ouverture de décembre « très compromise »", "en": "La Gazette France (AFP), 23 November 2026: December opening \"highly compromised\""}, "url": "https://www.lagazettefrance.fr/article/grand-paris-express-la-mise-en-service-de-la-ligne-18-en-decembre-tres-compromise-selon-pecresse"},
+    {"title": {"fr": "ICI Paris Île-de-France, 23 novembre 2026 : la marche à blanc n'a pas débuté", "en": "ICI Paris Île-de-France, 23 November 2026: the trial run has not started"}, "url": "https://www.ici.fr/infos/transports/ligne-18-son-ouverture-en-decembre-extremement-compromise-selon-valerie-pecresse-7712182"},
+    {"title": {"fr": "Alstom, juin 2025 : première rame livrée, début des essais", "en": "Alstom, June 2025: first train delivered, testing begins"}, "url": "https://www.alstom.com/fr/press-releases-news/2025/6/livraison-de-la-premiere-rame-et-demarrage-des-essais-de-la-ligne-18"},
     {"title": {"fr": "Société des grands projets : gares et calendrier", "en": "Société des grands projets: stations and schedule"}, "url": "https://www.grandparisexpress.fr/ligne-18"},
     {"title": {"fr": "Île-de-France Mobilités : le projet de ligne 18", "en": "Île-de-France Mobilités: the line 18 project"}, "url": "https://www.iledefrance-mobilites.fr/le-reseau/projets/metro18"}
    ],
