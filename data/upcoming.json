@@ -73,7 +73,7 @@
     "note": {"fr": "Date prévisionnelle, sous réserve de confirmation de la part de l'exploitant.", "en": "Provisional date, subject to confirmation by the operator."}
    },
    "milestones": [
-    {"state": "done", "when": {"fr": "Depuis 2025", "en": "Since 2025"}, "what": {"fr": "Finalisation, essais techniques", "en": "Finishing works, technical testing"}},
+    {"state": "done", "when": {"fr": "Depuis 2025", "en": "Since 2025"}, "what": {"fr": "Finalisation, livraison des rames", "en": "Finishing works, train deliveries"}},
     {"state": "done", "when": {"fr": "Novembre 2026", "en": "November 2026"}, "what": {"fr": "Report de l'ouverture", "en": "Opening postponed"},
      "detail": {"fr": "Problèmes techniques : la marche à blanc, sans voyageurs, n'a pas pu démarrer.", "en": "Technical issues: the trial run without passengers could not start."}},
     {"state": "next", "when": {"fr": "2027", "en": "2027"}, "what": {"fr": "Ouverture Massy - Palaiseau ↔ Christ de Saclay", "en": "Opening Massy - Palaiseau ↔ Christ de Saclay"}},
