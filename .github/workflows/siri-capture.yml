@@ -1,0 +1,63 @@
+# Capture brute et ponctuelle du service « Prochains passages » d'IDFM (diagnostic, spec R-55 et R-152) : les quais
+# donnés sont lus toutes les 30 s à travers le proxy, comme l'application, pendant la durée donnée ; chaque réponse est
+# gardée telle quelle (tools/pipeline/siri_capture.py). Lancée à la main seulement. Au plus 100 requêtes par minute,
+# arrêt au premier 429 (R-83). Résultat : artefact « capture » du traitement, gardé 30 jours. Sans secret.
+name: siri-capture
+
+on:
+  workflow_dispatch:
+    inputs:
+      quais:
+        description: "Quais IDFM:… séparés par des virgules (50 au plus)"
+        required: true
+      minutes:
+        description: "Durée en minutes (300 au plus)"
+        required: true
+        default: "120"
+      label:
+        description: "Nom court de la capture"
+        required: true
+        default: "capture"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: siri-capture
+  cancel-in-progress: false
+
+env:
+  PROXY: https://airport-connect-prim-proxy.airportconnect.workers.dev
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Vérifier l'outil
+        run: python3 -I tests/test_siri_capture.py
+
+      - name: Capturer
+        env:
+          QUAIS: ${{ inputs.quais }}
+          MINUTES: ${{ inputs.minutes }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          case "$LABEL" in *[!A-Za-z0-9_-]*|"") echo "::error::nom de capture : lettres, chiffres, - et _"; exit 2;; esac
+          python3 -I -c 'import os,sys; m=float(os.environ["MINUTES"]); sys.exit(0 if 0 < m <= 300 else 2)'
+          python3 -I tools/pipeline/siri_capture.py --proxy "$PROXY" --quais "$QUAIS" --minutes "$MINUTES" \
+            --out "$LABEL.jsonl.gz"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ inputs.label }}
+          path: "*.jsonl.gz"
+          retention-days: 30
+          if-no-files-found: warn
