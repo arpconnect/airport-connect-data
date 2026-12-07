@@ -11,8 +11,9 @@ Une capture de plusieurs jours se fait en tranches enchaînées (`--until`, heur
 à la fin de sa durée ou à la date de fin, et le traitement `siri-capture` relance la suivante tant que la date de fin
 n'est pas atteinte (demande de Julien du 7 décembre 2026 : jusqu'au mercredi 9 décembre au moins).
 
-Garde-fous (R-83) : 0,3 s entre deux requêtes, arrêt au premier HTTP 429 ; au plus `MAX_PER_MINUTE` requêtes par minute
-(limite du proxy : 120 par minute et par adresse). Bibliothèque standard uniquement.
+Garde-fous (R-83) : 0,3 s entre deux requêtes ; au premier HTTP 429, la série en cours s'arrête et la capture attend
+`RATE_LIMIT_WAIT_S` avant de reprendre ; elle s'arrête après `MAX_RATE_LIMITED` refus de suite. Au plus
+`MAX_PER_MINUTE` requêtes par minute (limite du proxy : 120 par minute et par adresse). Bibliothèque standard uniquement.
 
     python3 tools/pipeline/siri_capture.py --proxy https://…workers.dev --quais IDFM:37487,IDFM:7862 \\
         --minutes 120 --out capture.jsonl.gz
@@ -36,6 +37,8 @@ import siri_accuracy as sa  # noqa: E402
 INTERVAL_S = 30
 SPACING_S = 0.3
 MAX_PER_MINUTE = 100
+RATE_LIMIT_WAIT_S = 120          # attente forcée après un 429 (R-83)
+MAX_RATE_LIMITED = 5             # 429 de suite, attentes comprises : la capture s'arrête
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -81,9 +84,11 @@ def capture(quais: list, proxy: str, minutes: float, interval: float, out, clock
     end = clock() + minutes * 60
     if until is not None:
         end = min(end, until)
-    stats = {"polls": 0, "requests": 0, "errors": 0, "rate_limited": False}
+    stats = {"polls": 0, "requests": 0, "errors": 0, "rate_limited_waits": 0, "rate_limited": False}
+    refused = 0
     while clock() < end and not stats["rate_limited"]:
         started = clock()
+        hit = False
         for sp in quais:
             status, text = sa.read_quai(proxy, sp, opener)
             stats["requests"] += 1
@@ -91,10 +96,18 @@ def capture(quais: list, proxy: str, minutes: float, interval: float, out, clock
                 stats["errors"] += 1
             out.write(json.dumps(record(clock(), sp, status, text), ensure_ascii=False, separators=(",", ":")) + "\n")
             if status == 429:
-                stats["rate_limited"] = True
+                hit = True
                 break
             sleep(SPACING_S)
         stats["polls"] += 1
+        refused = refused + 1 if hit else 0
+        if hit:
+            if refused >= MAX_RATE_LIMITED:
+                stats["rate_limited"] = True
+                break
+            stats["rate_limited_waits"] += 1
+            sleep(RATE_LIMIT_WAIT_S)
+            continue
         wait = interval - (clock() - started)
         if wait > 0 and clock() + wait < end:
             sleep(wait)

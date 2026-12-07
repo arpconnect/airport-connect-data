@@ -79,8 +79,13 @@ check("échec noté, sans passages", (rows[1]["http"], "visits" in rows[1]), (50
 clock = Clock()
 out = io.StringIO()
 stats = sc.capture(["IDFM:37487", "IDFM:7862"], "https://proxy", 5, 30, out, clock=clock, sleep=clock.sleep,
-                   opener=opener_with([200, 429]))
-check("arrêt au premier 429", (stats["rate_limited"], stats["requests"]), (True, 2))
+                   opener=opener_with([200, 429, 200, 200] + [200] * 20))
+check("un 429 : série arrêtée, attente forcée de 2 min, puis reprise",
+      (stats["rate_limited"], stats["rate_limited_waits"], stats["requests"] > 4), (False, 1, True))
+clock = Clock()
+stats = sc.capture(["IDFM:37487", "IDFM:7862"], "https://proxy", 60, 30, io.StringIO(), clock=clock, sleep=clock.sleep,
+                   opener=opener_with([429] * 5))
+check("cinq 429 de suite : capture arrêtée", (stats["rate_limited"], stats["rate_limited_waits"], stats["requests"]), (True, 4, 5))
 
 clock = Clock()
 out = io.StringIO()

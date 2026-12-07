@@ -1,10 +1,11 @@
 # Capture brute et ponctuelle du service « Prochains passages » d'IDFM (diagnostic, spec R-55 et R-152) : les quais
 # donnés sont lus toutes les 30 s à travers le proxy, comme l'application ; chaque réponse est gardée telle quelle
-# (tools/pipeline/siri_capture.py). Lancée à la main seulement. Au plus 100 requêtes par minute, arrêt au premier 429
-# (R-83). Une capture de plusieurs jours se fait en tranches de « minutes » (300 au plus, un traitement GitHub ne
-# dépassant pas 6 h) : à la fin d'une tranche, si la date de fin (« until », heure de Paris) n'est pas atteinte, le
-# traitement relance la tranche suivante avec les mêmes quais. Résultat : un artefact par tranche, « <label>-pN »,
-# gardé 30 jours. Sans secret.
+# (tools/pipeline/siri_capture.py). Lancée à la main seulement. Au plus 100 requêtes par minute ; au premier 429,
+# attente forcée de 2 min, arrêt après 5 refus de suite (R-83). Chaque capture (« label ») a sa file : plusieurs
+# captures tournent en parallèle, chacune sur sa machine. Une capture de plusieurs jours se fait en tranches de
+# « minutes » (300 au plus, un traitement GitHub ne dépassant pas 6 h) : à la fin d'une tranche, si la date de fin
+# (« until », heure de Paris) n'est pas atteinte, le traitement relance la tranche suivante avec les mêmes quais.
+# Résultat : un artefact par tranche, « <label>-pN », gardé 30 jours. Sans secret.
 name: siri-capture
 
 on:
@@ -35,7 +36,7 @@ permissions:
   actions: write             # relance de la tranche suivante (workflow_dispatch)
 
 concurrency:
-  group: siri-capture
+  group: siri-capture-${{ inputs.label }}   # une file par capture : plusieurs captures en parallèle, tranches à la suite
   cancel-in-progress: false
 
 env:
