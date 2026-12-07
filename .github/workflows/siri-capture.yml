@@ -1,26 +1,38 @@
 # Capture brute et ponctuelle du service « Prochains passages » d'IDFM (diagnostic, spec R-55 et R-152) : les quais
-# donnés sont lus toutes les 30 s à travers le proxy, comme l'application, pendant la durée donnée ; chaque réponse est
-# gardée telle quelle (tools/pipeline/siri_capture.py). Lancée à la main seulement. Au plus 100 requêtes par minute,
-# arrêt au premier 429 (R-83). Résultat : artefact « capture » du traitement, gardé 30 jours. Sans secret.
+# donnés sont lus toutes les 30 s à travers le proxy, comme l'application ; chaque réponse est gardée telle quelle
+# (tools/pipeline/siri_capture.py). Lancée à la main seulement. Au plus 100 requêtes par minute, arrêt au premier 429
+# (R-83). Une capture de plusieurs jours se fait en tranches de « minutes » (300 au plus, un traitement GitHub ne
+# dépassant pas 6 h) : à la fin d'une tranche, si la date de fin (« until », heure de Paris) n'est pas atteinte, le
+# traitement relance la tranche suivante avec les mêmes quais. Résultat : un artefact par tranche, « <label>-pN »,
+# gardé 30 jours. Sans secret.
 name: siri-capture
 
 on:
   workflow_dispatch:
     inputs:
       quais:
-        description: "Quais IDFM:… séparés par des virgules (50 au plus)"
+        description: "Quais IDFM:… séparés par des virgules"
         required: true
       minutes:
-        description: "Durée en minutes (300 au plus)"
+        description: "Durée d'une tranche en minutes (300 au plus)"
         required: true
-        default: "120"
+        default: "300"
       label:
         description: "Nom court de la capture"
         required: true
         default: "capture"
+      until:
+        description: "Fin de toute la capture, AAAA-MM-JJTHH:MM heure de Paris (vide : une seule tranche)"
+        required: false
+        default: ""
+      part:
+        description: "Numéro de la tranche (1 pour lancer une capture)"
+        required: false
+        default: "1"
 
 permissions:
   contents: read
+  actions: write             # relance de la tranche suivante (workflow_dispatch)
 
 concurrency:
   group: siri-capture
@@ -48,16 +60,40 @@ jobs:
           QUAIS: ${{ inputs.quais }}
           MINUTES: ${{ inputs.minutes }}
           LABEL: ${{ inputs.label }}
+          UNTIL: ${{ inputs.until }}
+          PART: ${{ inputs.part }}
         run: |
           case "$LABEL" in *[!A-Za-z0-9_-]*|"") echo "::error::nom de capture : lettres, chiffres, - et _"; exit 2;; esac
+          case "$PART" in *[!0-9]*|"") echo "::error::numéro de tranche entier"; exit 2;; esac
           python3 -I -c 'import os,sys; m=float(os.environ["MINUTES"]); sys.exit(0 if 0 < m <= 300 else 2)'
+          until_args=()
+          [ -n "$UNTIL" ] && until_args=(--until "$UNTIL")
           python3 -I tools/pipeline/siri_capture.py --proxy "$PROXY" --quais "$QUAIS" --minutes "$MINUTES" \
-            --out "$LABEL.jsonl.gz"
+            "${until_args[@]}" --out "$LABEL-p$PART.jsonl.gz"
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ${{ inputs.label }}
+          name: ${{ inputs.label }}-p${{ inputs.part }}
           path: "*.jsonl.gz"
           retention-days: 30
           if-no-files-found: warn
+
+      - name: Relancer la tranche suivante
+        if: success() && inputs.until != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUAIS: ${{ inputs.quais }}
+          MINUTES: ${{ inputs.minutes }}
+          LABEL: ${{ inputs.label }}
+          UNTIL: ${{ inputs.until }}
+          PART: ${{ inputs.part }}
+        run: |
+          left="$(python3 -I -c 'import os,sys,time; sys.path.insert(0,"tools/pipeline"); import siri_capture as sc; print(int(sc.until_arg(os.environ["UNTIL"]) - time.time()))')"
+          if [ "$left" -le 120 ]; then
+            echo "::notice title=Capture terminée::$LABEL : date de fin $UNTIL atteinte après la tranche $PART."
+            exit 0
+          fi
+          gh workflow run siri-capture.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f quais="$QUAIS" -f minutes="$MINUTES" -f label="$LABEL" -f until="$UNTIL" -f part="$((PART + 1))"
+          echo "::notice title=Tranche suivante::$LABEL, tranche $((PART + 1)), encore $((left / 60)) min."

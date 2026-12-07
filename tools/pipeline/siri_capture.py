@@ -7,6 +7,10 @@ une ligne JSON par lecture, compressée. Sert à étudier ce que montre le servi
 au-delà de l'heure annoncée (régulation, attente prolongée) : heure annoncée, heure prévue, états, présence dans la
 réponse, lecture après lecture (demande de Julien du 7 décembre 2026, 351 à Rabelais).
 
+Une capture de plusieurs jours se fait en tranches enchaînées (`--until`, heure de Paris) : chaque tranche s'arrête
+à la fin de sa durée ou à la date de fin, et le traitement `siri-capture` relance la suivante tant que la date de fin
+n'est pas atteinte (demande de Julien du 7 décembre 2026 : jusqu'au mercredi 9 décembre au moins).
+
 Garde-fous (R-83) : 0,3 s entre deux requêtes, arrêt au premier HTTP 429 ; au plus `MAX_PER_MINUTE` requêtes par minute
 (limite du proxy : 120 par minute et par adresse). Bibliothèque standard uniquement.
 
@@ -22,7 +26,9 @@ import json
 import sys
 import time
 import urllib.request
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import siri_accuracy as sa  # noqa: E402
@@ -30,6 +36,16 @@ import siri_accuracy as sa  # noqa: E402
 INTERVAL_S = 30
 SPACING_S = 0.3
 MAX_PER_MINUTE = 100
+PARIS = ZoneInfo("Europe/Paris")
+
+
+def until_arg(text: str) -> float:
+    """Date de fin « AAAA-MM-JJTHH:MM », heure de Paris sauf décalage explicite, en secondes Unix."""
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError("date de fin « AAAA-MM-JJTHH:MM » (heure de Paris)") from e
+    return (moment if moment.tzinfo else moment.replace(tzinfo=PARIS)).timestamp()
 
 
 def quais_arg(text: str) -> list:
@@ -57,11 +73,14 @@ def record(poll_at: float, sp: str, status, text) -> dict:
 
 
 def capture(quais: list, proxy: str, minutes: float, interval: float, out, clock=time.time, sleep=time.sleep,
-            opener=urllib.request.urlopen) -> dict:
-    """Lit les quais jusqu'à la fin de la durée ou au premier 429 ; écrit une ligne JSON par lecture dans `out`."""
+            opener=urllib.request.urlopen, until: float | None = None) -> dict:
+    """Lit les quais jusqu'à la fin de la durée (ou la date de fin, si elle vient avant) ou au premier 429 ; écrit une
+    ligne JSON par lecture dans `out`."""
     if len(quais) * 60 / interval > MAX_PER_MINUTE:
         raise ValueError(f"{len(quais)} quais toutes les {interval:g} s : plus de {MAX_PER_MINUTE} requêtes par minute")
     end = clock() + minutes * 60
+    if until is not None:
+        end = min(end, until)
     stats = {"polls": 0, "requests": 0, "errors": 0, "rate_limited": False}
     while clock() < end and not stats["rate_limited"]:
         started = clock()
@@ -90,10 +109,11 @@ def main() -> int:
     ap.add_argument("--quais", type=quais_arg, required=True)
     ap.add_argument("--minutes", type=float, default=120)
     ap.add_argument("--interval", type=float, default=INTERVAL_S)
+    ap.add_argument("--until", type=until_arg, help="date de fin de toute la capture (heure de Paris)")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     with gzip.open(args.out, "wt", encoding="utf-8") as out:
-        stats = capture(args.quais, args.proxy, args.minutes, args.interval, out)
+        stats = capture(args.quais, args.proxy, args.minutes, args.interval, out, until=args.until)
     print(json.dumps(stats, ensure_ascii=False))
     return 1 if stats["rate_limited"] else 0
 

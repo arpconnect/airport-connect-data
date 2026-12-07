@@ -82,6 +82,14 @@ stats = sc.capture(["IDFM:37487", "IDFM:7862"], "https://proxy", 5, 30, out, clo
                    opener=opener_with([200, 429]))
 check("arrêt au premier 429", (stats["rate_limited"], stats["requests"]), (True, 2))
 
+clock = Clock()
+out = io.StringIO()
+stats = sc.capture(["IDFM:37487"], "https://proxy", 300, 30, out, clock=clock, sleep=clock.sleep,
+                   opener=opener_with([200] * 10), until=1_000.0 + 95)
+check("date de fin avant la durée : arrêt à la date de fin", stats["polls"], 4)
+check("date de fin en heure de Paris", sc.until_arg("2026-12-10T01:00"), 1796860800.0)
+check("date de fin avec décalage", sc.until_arg("2026-12-10T00:00:00+00:00"), 1796860800.0)
+
 try:
     sc.capture([f"IDFM:{i}" for i in range(60)], "https://proxy", 1, 30, io.StringIO())
     check("plus de 100 requêtes par minute refusées", False, True)
