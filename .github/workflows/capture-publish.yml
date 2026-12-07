@@ -1,0 +1,66 @@
+# Recopie les captures brutes du temps réel (artefacts du traitement siri-capture) sur la branche « captures » du
+# dépôt, un fichier par tranche (captures/<label>-pN.jsonl.gz), pour les analyser hors de GitHub Actions avec git
+# seulement. Lancé à la main, avec les numéros des traitements à recopier ; un fichier déjà présent est remplacé.
+# Sans secret.
+name: capture-publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Numéros des traitements siri-capture, séparés par des virgules"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: capture-publish
+  cancel-in-progress: false
+
+env:
+  BRANCH: captures
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Télécharger les captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          mkdir -p incoming
+          IFS=',' read -ra ids <<< "$RUNS"
+          for id in "${ids[@]}"; do
+            id="${id// /}"
+            case "$id" in *[!0-9]*|"") echo "::error::numéro de traitement : $id"; exit 2;; esac
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --dir "incoming/$id"
+          done
+          find incoming -name '*.jsonl.gz' -exec ls -l {} \;
+
+      - name: Publier sur la branche
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --quiet origin "$BRANCH" 2>/dev/null; then
+            git switch --quiet -c "$BRANCH" FETCH_HEAD
+          else
+            git switch --quiet --orphan "$BRANCH"
+            git rm -rq --cached . 2>/dev/null || true
+            find . -mindepth 1 -maxdepth 1 ! -name .git ! -name incoming -exec rm -rf {} +
+          fi
+          mkdir -p captures
+          find incoming -name '*.jsonl.gz' -exec cp {} captures/ \;
+          git add captures
+          if git diff --cached --quiet; then
+            echo "::notice::Aucune capture nouvelle."
+            exit 0
+          fi
+          git commit --quiet -m "Captures brutes : traitements ${{ inputs.runs }}"
+          git push --quiet origin "$BRANCH"
+          ls -l captures
