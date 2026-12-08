@@ -219,9 +219,12 @@ def api_records(http: Http, portal: str, dataset: str, where: str, select: str =
 
 
 def candidates(lines_doc: dict, sources: dict, http: Http, report: dict) -> list:
-    """Liste des plans à résoudre : une entrée par ligne active, une par plan de réseau."""
+    """Liste des plans à résoudre : une entrée par ligne active, une par plan de réseau. Les lignes des aéroports de
+    l'accueil seulement (`home_only_sectors` de data/lines.json : Beauvais, D-3 révisée le 8 décembre 2026) n'ont
+    pas de plan dans l'application."""
     ds = sources["datasets"]["line_documents"]
-    active = [l for l in lines_doc["lines"] if l["state"] == "active"]
+    home_only = set(lines_doc.get("home_only_sectors") or {})
+    active = [l for l in lines_doc["lines"] if l["state"] == "active" and not (set(l["sectors"]) <= home_only)]
     codes = {l["idfm_route_id"].split(":", 1)[1]: l for l in active}
     where = "id_line in ({}) and type=\"{}\"".format(",".join(f'"{c}"' for c in sorted(codes)), ds["document_type"])
     recs = api_records(http, ds["portal"], ds["dataset_id"], where, "id_line,name_line,document_name,url,type")

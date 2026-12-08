@@ -253,6 +253,15 @@ check("8 : réponse 304, mais composition du groupe Noctilien mise à jour",
       ("BUS_N22" in lines_before, "BUS_N22" in by_id(c)["NOCTILIEN"]["lines"], c["version"] != cat["version"]), (True, False, True))
 LINES = saved
 
+# Aéroports de l'accueil seulement (Beauvais, D-3 révisée le 8 décembre 2026) : leurs lignes n'ont pas de plan.
+LINES = json.loads(json.dumps(saved))
+LINES["home_only_sectors"] = {"BEAUVAIS": "accueil seulement"}
+c, r = run(FakeHttp())
+check("8 : lignes de Beauvais (accueil seulement) hors du catalogue, les autres inchangées",
+      (sorted(k for k in by_id(c) if k in ("BUS_A01", "BUS_A04")), r["errors"], len(c["plans"]), c["counts"]["no_plan"]),
+      ([], [], 49, 0))
+LINES = saved
+
 tmp = Path(tempfile.mkdtemp())
 try:
     cm, _ = run(FakeHttp(), mirror_dir=tmp, base_url="https://data.example/plans")

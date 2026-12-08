@@ -605,6 +605,23 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
                if l["state"] == "active" and today and line_dates.not_started(l, today)}
     if opening:
         cur.execute("INSERT INTO meta VALUES (?,?)", ("line_service_from", json.dumps(opening, sort_keys=True)))
+    # Site de l'exploitant d'une ligne sans info trafic dans l'application (Beauvais, D-3 révisée le 8 décembre 2026) :
+    # message fixe de la fiche ligne. Clé « line_external_info » de meta (objet code → {site, url}), sans changer le
+    # schéma ; une entrée mal formée bloque la publication.
+    external = {}
+    for l in lines_doc["lines"]:
+        info = l.get("external_info")
+        if not info or l["id"] not in line_id:
+            continue
+        site, url = info.get("site"), info.get("url")
+        if not (isinstance(site, str) and site.strip() and isinstance(url, str) and url.startswith("https://")
+                and " " not in url):
+            report.error("line_external_info_invalid", {"line": l["id"]})
+            continue
+        external[l["id"]] = {"site": site.strip(), "url": url}
+    if external:
+        cur.execute("INSERT INTO meta VALUES (?,?)", ("line_external_info",
+                                                      json.dumps(external, ensure_ascii=False, sort_keys=True)))
 
     con.commit()
     # Contrôles d'intégrité de la base produite

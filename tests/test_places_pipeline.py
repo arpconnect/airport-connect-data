@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Teste le générateur sur les lieux et les correspondances (schéma 4) avec un GTFS fictif minimal, sans réseau :
+Teste le générateur sur les lieux et les correspondances (schéma 5) avec un GTFS fictif minimal, sans réseau :
 
     python3 tests/test_places_pipeline.py
 
@@ -156,7 +156,7 @@ def main() -> int:
         check("base valide : aucune erreur", errors, [])
         check("base valide : aucune alerte de point de montée", [w for w in warns if w.startswith("boarding")], [])
         con = sqlite3.connect(db)
-        check("schéma 4 : user_version", con.execute("PRAGMA user_version").fetchone()[0], 4)
+        check("schéma 5 : user_version", con.execute("PRAGMA user_version").fetchone()[0], 5)
         check("correspondances : type 2 entre quais différents, doublon au temps le plus long",
               con.execute("""SELECT a.gtfs_id, b.gtfs_id, t.min_time FROM transfer t JOIN stop_point a ON a.id = t.from_stop_point_id
                              JOIN stop_point b ON b.id = t.to_stop_point_id ORDER BY 1, 2""").fetchall(),
@@ -576,6 +576,43 @@ def main() -> int:
         con = sqlite3.connect(db)
         check("sans transfers.txt : aucune correspondance", con.execute("SELECT COUNT(*) FROM transfer").fetchone()[0], 0)
         con.close()
+
+        # Beauvais (D-3 révisée, 8 décembre 2026) : secteur BEAUVAIS admis par le schéma 5, lieu d'aéroport et point de
+        # montée de Paris ; site de l'exploitant publié dans meta (message fixe de la fiche ligne).
+        lines_bva = copy.deepcopy(LINES)
+        lines_bva["lines"][0] = line("BUS_X", "RX", ["BEAUVAIS"])
+        lines_bva["lines"][0]["external_info"] = {"site": "aerobus.fr", "url": "https://www.aerobus.fr/d/ligne-x"}
+        places_bva = copy.deepcopy(PLACES)
+        places_bva["places"][1]["sector"] = "BEAUVAIS"
+        rep_b = bt.Report()
+        bt.build_db(tmp / "beauvais.sqlite", gtfs, lines_bva, places_bva, ADJ, rep_b, None)
+        check("Beauvais : aucune erreur", [e["code"] for e in rep_b.errors], [])
+        con = sqlite3.connect(tmp / "beauvais.sqlite")
+        check("Beauvais : schéma 5, secteur de la ligne et du lieu",
+              (con.execute("PRAGMA user_version").fetchone()[0],
+               con.execute("SELECT sector FROM line_sector s JOIN line l ON l.id = s.line_id WHERE l.code = 'BUS_X'").fetchone()[0],
+               con.execute("SELECT sector FROM place WHERE id = 'aero'").fetchone()[0]), (5, "BEAUVAIS", "BEAUVAIS"))
+        check("Beauvais : site de l'exploitant dans meta",
+              json.loads(con.execute("SELECT value FROM meta WHERE key='line_external_info'").fetchone()[0]),
+              {"BUS_X": {"site": "aerobus.fr", "url": "https://www.aerobus.fr/d/ligne-x"}})
+        con.close()
+        t_bva = Timetable(str(tmp / "beauvais.sqlite"))
+        check("Beauvais : départs de Paris groupés vers Beauvais",
+              sorted({g.sector for g in t_bva.place_departures("paris", datetime(2026, 7, 2, 7, 0, tzinfo=PARIS))}),
+              ["BEAUVAIS"])
+        check("Beauvais : absent des onglets Plans et Trafic (accueil seulement)",
+              [s["sector"] for s in t_bva.line_catalogue()], ["ROISSY"])
+        t_bva.con.close()
+        con = sqlite3.connect(tmp / "bare.sqlite")
+        check("aucun site d'exploitant sans external_info",
+              con.execute("SELECT COUNT(*) FROM meta WHERE key='line_external_info'").fetchone()[0], 0)
+        con.close()
+        bad = copy.deepcopy(lines_bva)
+        bad["lines"][0]["external_info"] = {"site": "aerobus.fr", "url": "http://www.aerobus.fr"}
+        rep_bad = bt.Report()
+        bt.build_db(tmp / "beauvais-bad.sqlite", gtfs, bad, places_bva, ADJ, rep_bad, None)
+        check("site de l'exploitant sans https : publication bloquée",
+              [e["code"] for e in rep_bad.errors], ["line_external_info_invalid"])
     for f in failures:
         print("ÉCHEC", f)
     print(f"{passed} contrôles conformes, {len(failures)} échec(s)")

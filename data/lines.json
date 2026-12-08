@@ -5,6 +5,9 @@
     "gtfs_snapshot": "IDFM-gtfs du 8 octobre 2026, validité 2026-10-05 → 2026-11-06 (noms, couleurs et réseaux relevés par tools/pipeline/inspect_gtfs.py)",
     "future_dates_checked_on": "2026-10-07"
   },
+  "home_only_sectors": {
+    "BEAUVAIS": "Aéroport Paris-Beauvais (A01, A04) : à l'accueil seulement, ni plans ni info trafic ; décision de Julien du 8 décembre 2026 (D-3 révisée), après contrôle des horaires d'IDFM contre l'offre NeTEx de l'exploitant (identiques sur 7 jours, 519 départs)."
+  },
   "groups": {
     "NOCTILIEN": {
       "display_name": "Noctilien",
@@ -1622,6 +1625,76 @@
         "operator": null,
         "itinerary": "Gare de l'Est ↔ Le Bourget RER / Garonor",
         "static_status": null
+      }
+    },
+    {
+      "id": "BUS_A01",
+      "display_name": "Aérobus A01",
+      "app_type": "BUS",
+      "category": "SURFACE",
+      "sectors": [
+        "BEAUVAIS"
+      ],
+      "sort_order": {
+        "BEAUVAIS": 0
+      },
+      "shortcut_sectors": [],
+      "idfm_route_id": "IDFM:C02179",
+      "navitia_line_id": "line:IDFM:C02179",
+      "gtfs": {
+        "short_name": "A01 PPM",
+        "long_name": "A01 Paris Porte Maillot",
+        "route_type": 3,
+        "network": "Aérobus",
+        "color": "#0000CC",
+        "text_color": "#FFFFFF"
+      },
+      "state": "active",
+      "future": null,
+      "external_info": {
+        "site": "aerobus.fr",
+        "url": "https://www.aerobus.fr/d/aeroport-paris-beauvais-porte-maillot",
+        "note": "Accueil seulement (décision du 8 décembre 2026, D-3 révisée) : ni plan ni info trafic ; message fixe sur la fiche ligne vers le site de l'exploitant. Adresse : page de la ligne sur aerobus.fr, liée par le site de l'aéroport (relevé du 8 décembre 2026)."
+      },
+      "v1": {
+        "operator": "Aérobus | Paris-Beauvais Airport",
+        "itinerary": "Porte Maillot ↔ Aéroport Paris-Beauvais",
+        "static_status": "Service normal"
+      }
+    },
+    {
+      "id": "BUS_A04",
+      "display_name": "Aérobus A04",
+      "app_type": "BUS",
+      "category": "SURFACE",
+      "sectors": [
+        "BEAUVAIS"
+      ],
+      "sort_order": {
+        "BEAUVAIS": 1
+      },
+      "shortcut_sectors": [],
+      "idfm_route_id": "IDFM:C02723",
+      "navitia_line_id": "line:IDFM:C02723",
+      "gtfs": {
+        "short_name": "A04 VIL",
+        "long_name": "A04 Paris La Villette",
+        "route_type": 3,
+        "network": "Aérobus",
+        "color": "#003DA5",
+        "text_color": "#FFFFFF"
+      },
+      "state": "active",
+      "future": null,
+      "external_info": {
+        "site": "aerobus.fr",
+        "url": "https://www.aerobus.fr/d/aeroport-paris-beauvais-paris-la-villette",
+        "note": "Accueil seulement (décision du 8 décembre 2026, D-3 révisée) : ni plan ni info trafic ; message fixe sur la fiche ligne vers le site de l'exploitant. Adresse : page de la ligne sur aerobus.fr, liée par le site de l'aéroport (relevé du 8 décembre 2026)."
+      },
+      "v1": {
+        "operator": "Aérobus | Paris-Beauvais Airport",
+        "itinerary": "Paris La Villette ↔ Aéroport Paris-Beauvais",
+        "static_status": "Service normal"
       }
     }
   ]

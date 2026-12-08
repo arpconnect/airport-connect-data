@@ -220,12 +220,41 @@ def traffic_v2() -> None:
             check("traffic_axis_filter.json (v2, texte libre)", c["id"], got, c["expected"])
 
 
+def home_only_lines_sectors() -> None:
+    """Aéroports de l'accueil seulement (Beauvais, D-3 révisée le 8 décembre 2026) : même liste dans data/lines.json
+    (home_only_sectors), dans le lecteur de référence (HOME_ONLY_SECTORS) et dans l'application (Sector.homeOnly) ;
+    leurs lignes ont le site de leur exploitant (external_info : site, adresse https), message fixe de la fiche ligne."""
+    import re
+    sys.path.insert(0, str(ROOT / "tools" / "pipeline"))
+    import timetable_reader
+    doc = json.loads((ROOT / "data" / "lines.json").read_text(encoding="utf-8"))
+    home_only = set(doc.get("home_only_sectors") or {})
+    check("lines.json", "aéroports de l'accueil seulement : référentiel et lecteur d'accord",
+          sorted(timetable_reader.HOME_ONLY_SECTORS), sorted(home_only))
+    kt_path = ROOT / "app/src/main/java/com/airportconnect/app/data/timetable/TimetableModels.kt"
+    if kt_path.exists():          # dépôt de l'application seulement (le dépôt public n'a pas le code de l'application)
+        m = re.search(r"enum class Sector\(([^)]*)\)\s*\{([^}]*)\}", kt_path.read_text(encoding="utf-8"))
+        app_home_only = set(re.findall(r"(\w+)\(homeOnly = true\)", m.group(2))) if m else set()
+        check("lines.json", "aéroports de l'accueil seulement : référentiel et application d'accord",
+              sorted(app_home_only), sorted(home_only))
+    for l in doc["lines"]:
+        info = l.get("external_info")
+        only = l["state"] == "active" and set(l["sectors"]) <= home_only
+        check("lines.json", f"{l['id']} : site de l'exploitant si et seulement si accueil seulement", bool(info), only)
+        if info:
+            check("lines.json", f"{l['id']} : site et adresse https",
+                  (isinstance(info.get("site"), str) and bool(info["site"].strip()),
+                   isinstance(info.get("url"), str) and info["url"].startswith("https://") and " " not in info["url"]),
+                  (True, True))
+
+
 def data_files() -> None:
     places = json.loads((ROOT / "data" / "places.json").read_text(encoding="utf-8"))["places"]
     ids = [p["id"] for p in places]
     check("places.json", "identifiants uniques", len(ids) == len(set(ids)), True)
     lines = {l["id"]: l for l in json.loads((ROOT / "data" / "lines.json").read_text(encoding="utf-8"))["lines"]}
-    sectors = ("ROISSY", "ORLY", "BOURGET")   # Beauvais retiré (décision D-3)
+    sectors = ("ROISSY", "ORLY", "BOURGET", "BEAUVAIS")   # Beauvais de retour, accueil seulement (D-3 révisée, 8 décembre 2026)
+    home_only_lines_sectors()
     for p in places:
         check("places.json", f"{p['id']} parent connu", p.get("parent") in (None, *ids), True)
         kind = p.get("kind")

@@ -90,6 +90,9 @@
    {"stop": "IDFM:10219", "gtfs_name": "Terminal 2 Gare", "name": "Terminal 2",
     "reason": "Graphie du CDGVal : sigles des parkings en capitales et station de la gare nommée « Terminal 2 », comme sur la signalétique (demande de Julien du 24 novembre 2026).",
     "decided_on": "2026-11-24"},
+   {"stop": "IDFM:71379", "gtfs_name": "Neuilly - Porte Maillot", "name": "Porte Maillot",
+    "reason": "Zone d'arrêt de la gare routière Pershing (Paris 17e), départ de la navette Aérobus A01 vers l'aéroport de Beauvais : « Neuilly » y laisserait croire à un départ hors de Paris (8 décembre 2026, retour de Beauvais à l'accueil). Le quai garde son nom GTFS, « Paris Porte Maillot ».",
+    "decided_on": "2026-12-08"},
    {"stop": "IDFM:74162", "gtfs_name": "Tour de Contrôle / Parking Pr", "name": "Tour de Contrôle / Parking PR",
     "reason": "Graphie du CDGVal : sigles des parkings en capitales et station de la gare nommée « Terminal 2 », comme sur la signalétique (demande de Julien du 24 novembre 2026).",
     "decided_on": "2026-11-24"},
@@ -199,7 +202,9 @@
        {"line": "ORLYVAL", "stop_area": "IDFM:69759", "name": "Antony", "outside_city": true},
        {"line": "BUS_183", "stop_area": "IDFM:69852", "name": "Choisy-le-Roi", "outside_city": true},
        {"line": "BUS_5154", "stop_area": "IDFM:63244", "name": "Massy - Palaiseau", "outside_city": true},
-       {"line": "BUS_7813", "stop_area": "IDFM:63244", "name": "Massy - Palaiseau", "outside_city": true}
+       {"line": "BUS_7813", "stop_area": "IDFM:63244", "name": "Massy - Palaiseau", "outside_city": true},
+       {"line": "BUS_A01", "stop_area": "IDFM:71379", "name": "Neuilly - Porte Maillot"},
+       {"line": "BUS_A04", "stop_area": "IDFM:72430", "name": "Porte de la Villette"}
      ]},
     {"id": "cdg-t1", "kind": "airport", "sector": "ROISSY", "label_fr": "Terminal 1", "label_en": "Terminal 1", "short_label": "T1",
      "stop_areas": ["IDFM:69212"], "stop_points": []},
@@ -236,6 +241,8 @@
     {"id": "bourget-musee", "kind": "airport", "sector": "BOURGET", "label_fr": "Musée de l'Air et de l'Espace", "label_en": "Air and Space Museum", "short_label": "Musée de l'Air",
      "stop_areas": ["IDFM:72732"], "stop_points": []},
     {"id": "bourget-aeroport", "kind": "airport", "sector": "BOURGET", "label_fr": "Le Bourget - Aéroport", "label_en": "Le Bourget - Aéroport", "short_label": "Le Bourget - Aéroport",
-     "stop_areas": ["IDFM:72732"], "stop_points": []}
+     "stop_areas": ["IDFM:72732"], "stop_points": []},
+    {"id": "beauvais", "kind": "airport", "sector": "BEAUVAIS", "label_fr": "Aéroport Paris-Beauvais", "label_en": "Paris-Beauvais Airport", "short_label": "Beauvais",
+     "stop_areas": ["IDFM:74073"], "stop_points": []}
   ]
 }

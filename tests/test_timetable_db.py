@@ -32,7 +32,7 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "pipeline"))
-from timetable_reader import Timetable  # noqa: E402
+from timetable_reader import SECTORS, Timetable  # noqa: E402
 
 PARIS = ZoneInfo("Europe/Paris")
 CASES = ROOT / "tests" / "characterization" / "gtfs-2026-06"
@@ -322,7 +322,7 @@ def home_structure(tt: Timetable, db_path: Path) -> None:
         datetime(start.year, start.month, start.day, 10, 0, tzinfo=PARIS)
     groups = tt.place_departures("paris", now)
     check("accueil Paris : une carte au moins par aéroport", sorted({g.sector for g in groups}),
-          sorted(["ROISSY", "ORLY", "BOURGET"]))
+          sorted({p["sector"] for p in places if p["sector"]}))
     # chaque passage d'une carte Paris → secteur S part du point de montée et dessert ensuite un quai de S
     bad = []
     for g in groups:
@@ -340,8 +340,8 @@ def home_structure(tt: Timetable, db_path: Path) -> None:
     check("accueil Paris : chaque départ mène à un aéroport du secteur de sa carte", bad, [])
     order = [(g.sector, g.board.passages[0].epoch if g.board.passages else None) for g in groups]
     sorted_ok = all(
-        (["ROISSY", "ORLY", "BOURGET"].index(a[0]), a[1] is None, a[1] or 0) <=
-        (["ROISSY", "ORLY", "BOURGET"].index(b[0]), b[1] is None, b[1] or 0) for a, b in zip(order, order[1:]))
+        (SECTORS.index(a[0]), a[1] is None, a[1] or 0) <=
+        (SECTORS.index(b[0]), b[1] is None, b[1] or 0) for a, b in zip(order, order[1:]))
     check("accueil Paris : cartes groupées par aéroport puis triées par prochain départ", sorted_ok, True)
     for pid in ("cdg-t2", "orly-4"):
         gs = tt.place_departures(pid, now)

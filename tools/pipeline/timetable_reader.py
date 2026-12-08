@@ -1,5 +1,5 @@
 """
-Lecteur de référence de la base d'horaires (schéma 4).
+Lecteur de référence de la base d'horaires (schéma 5).
 
 Il fixe, en Python exécutable, les requêtes que l'application Kotlin reproduit à l'identique
 (app/src/main/java/com/airportconnect/app/data/timetable/TimetableReader.kt, vérifié par les cas de
@@ -30,7 +30,11 @@ RESUME_LOOKAHEAD_DAYS = 7    # R-57, D-6 : « Reprise à » cherchée jusqu'à 7
 NEARBY_RADIUS_M = 800        # R-101, D-8 : « autour de moi », quais à 800 m au plus (environ 10 min à pied)
 EARTH_RADIUS_M = 6371008.8   # rayon moyen de la Terre (UGGI)
 RETAIN_S = 59            # R-55 : un passage théorique reste affiché (« 0 min ») jusqu'à 59 s après son heure
-SECTORS = ("ROISSY", "ORLY", "BOURGET")
+SECTORS = ("ROISSY", "ORLY", "BOURGET", "BEAUVAIS")
+# Aéroports présents à l'accueil seulement, ni dans les onglets Plans et Trafic ni avec un plan ou une info trafic
+# (Beauvais, D-3 révisée le 8 décembre 2026) ; même liste que « home_only_sectors » de data/lines.json et que
+# Sector.homeOnly dans l'application (contrôlé par tools/check_fixtures.py).
+HOME_ONLY_SECTORS = ("BEAUVAIS",)
 FAMILY_RANK = {"TRAIN": 0, "METRO": 1, "TRAM_TRAIN": 2, "TRAM": 3, "SHUTTLE": 4, "BUS": 5, "NIGHT_BUS": 6}   # R-165
 OFFLINE_LIMIT = 3                # R-119 : trajets proposés hors connexion
 OFFLINE_HORIZON_S = 12 * 3600    # R-119 : départs pris en compte, à partir de maintenant
@@ -515,7 +519,7 @@ class Timetable:
         - Lieu aéroportuaire : une carte par ligne et par sens (direction_id GTFS), pour les missions qui
           permettent de monter à un quai du lieu ou de ses sous-lieux ; triées par prochain départ.
         - Lieu ville (Paris) : pour chaque point de montée (ligne, zone d'arrêt), une carte par aéroport
-          desservi ensuite en descente autorisée ; groupées par aéroport (ROISSY, ORLY, BOURGET),
+          desservi ensuite en descente autorisée ; groupées par aéroport (ROISSY, ORLY, BOURGET, BEAUVAIS),
           puis triées par prochain départ. Un point de montée que la ligne ne dessert plus vers un aéroport
           garde ses cartes (une par secteur de la ligne), en « Horaires indisponibles » (R-153).
         Une carte sans passage visible vient après celles qui en ont, dans l'ordre des lignes du secteur."""
@@ -672,7 +676,7 @@ class Timetable:
     # -- lignes des onglets Plans et Trafic (R-165) et fiche ligne (R-161 à R-163) ----------------------------
     def line_catalogue(self) -> list:
         """Lignes des onglets Plans et Trafic (R-165, D-18) : pour chaque aéroport, dans l'ordre ROISSY, ORLY,
-        BOURGET, ses lignes actives, les VAL d'abord (CDGVAL, Orlyval : navettes ferroviaires, `SHUTTLE` et `RAIL`),
+        BOURGET (pas les aéroports de l'accueil seulement, HOME_ONLY_SECTORS), ses lignes actives, les VAL d'abord (CDGVAL, Orlyval : navettes ferroviaires, `SHUTTLE` et `RAIL`),
         puis par famille (train, métro, tram-train, tram, navette, bus, Noctilien), puis par numéro dans l'ordre
         naturel (« 133 » avant « 1601 »), puis ses lignes futures. Une ligne qui dessert plusieurs aéroports
         figure sous chacun."""
@@ -681,6 +685,8 @@ class Timetable:
                FROM line_sector s JOIN line l ON l.id = s.line_id""").fetchall()
         out = []
         for sector in SECTORS:
+            if sector in HOME_ONLY_SECTORS:
+                continue
             items = [r for r in rows if r[0] == sector]
             if not items:
                 continue
