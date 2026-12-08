@@ -10,7 +10,7 @@ on:
         description: "Arguments de l'outil (inspect_gtfs.py : --near LAT,LON, --radius, --name, --area, --stop, --line ; inspect_idfm.py : --line, --mode, --id)"
         required: true
       outil:
-        description: "gtfs (GTFS du jour), idfm (référentiels des lignes et des plans) ou temps-reel (inspect_realtime.py : --line CODE)"
+        description: "gtfs (GTFS du jour), idfm (référentiels des lignes et des plans), temps-reel (inspect_realtime.py : --line CODE) ou opendata (inspect_opendata.py : --dataset, --resource)"
         required: false
         default: gtfs
 
@@ -70,4 +70,16 @@ jobs:
           python3 -I -c 'import os, runpy, shlex, sys
           sys.argv = ["inspect_gtfs.py", "IDFM-gtfs.zip", *shlex.split(os.environ["INSPECT_ARGS"])]
           runpy.run_path("tools/pipeline/inspect_gtfs.py", run_name="__main__")' | tee inspect.txt
+          { echo '```'; cat inspect.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Inspecter un jeu de données de data.gouv.fr
+        if: inputs.outil == 'opendata'
+        env:
+          INSPECT_ARGS: ${{ inputs.args }}
+        run: |
+          set -o pipefail
+          python3 -I -c 'import os, runpy, shlex, sys
+          sys.argv = ["inspect_opendata.py", *shlex.split(os.environ["INSPECT_ARGS"])]
+          sys.path.insert(0, "tools/pipeline")
+          runpy.run_path("tools/pipeline/inspect_opendata.py", run_name="__main__")' | tee inspect.txt
           { echo '```'; cat inspect.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
