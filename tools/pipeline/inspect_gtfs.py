@@ -58,6 +58,37 @@ def service_dates(z: zipfile.ZipFile) -> dict:
     return out
 
 
+def departure_table(z: zipfile.ZipFile, route_ids: list, dates: list) -> dict:
+    """{route_id: {(premier arrêt, dernier arrêt): {AAAAMMJJ: [HH:MM…]}}} : départs au premier arrêt de chaque trajet,
+    par jour de service (sens repérés par leurs arrêts extrêmes les plus fréquents)."""
+    trips = {t["trip_id"]: t for t in rows(z, "trips.txt") if t["route_id"] in route_ids}
+    first, last = {}, {}
+    for st in rows(z, "stop_times.txt"):
+        tid = st["trip_id"]
+        if tid not in trips:
+            continue
+        seq = int(st["stop_sequence"])
+        if tid not in first or seq < first[tid][0]:
+            first[tid] = (seq, st["departure_time"] or st["arrival_time"], st["stop_id"])
+        if tid not in last or seq > last[tid][0]:
+            last[tid] = (seq, st["arrival_time"] or st["departure_time"], st["stop_id"])
+    names_of = {s["stop_id"]: s["stop_name"] for s in rows(z, "stops.txt")}
+    active = service_dates(z)
+    out = {}
+    for rid in route_ids:
+        by_dir = defaultdict(list)
+        for tid, t in trips.items():
+            if t["route_id"] == rid and tid in first:
+                by_dir[t.get("direction_id", "")].append(tid)
+        out[rid] = {}
+        for _, tids in sorted(by_dir.items()):
+            ends = Counter((names_of.get(first[t][2], first[t][2]), names_of.get(last[t][2], last[t][2])) for t in tids)
+            key = ends.most_common(1)[0][0]
+            out[rid][key] = {d: sorted(first[t][1][:5] for t in tids if d in active.get(trips[t]["service_id"], ()))
+                             for d in dates}
+    return out
+
+
 def departures(z: zipfile.ZipFile, names: list, days: int) -> None:
     """Départs au premier arrêt, jour de service par jour de service, des lignes nommées (route_short_name exact, tout
     mode) sur les `days` jours qui suivent aujourd'hui (heure de Paris) : pour comparer le GTFS à l'offre annoncée par
@@ -71,34 +102,17 @@ def departures(z: zipfile.ZipFile, names: list, days: int) -> None:
             print(f"AUCUNE LIGNE {name!r} dans le GTFS")
     if not routes:
         return
-    trips = {t["trip_id"]: t for t in rows(z, "trips.txt") if t["route_id"] in routes}
-    first, last = {}, {}
-    for st in rows(z, "stop_times.txt"):
-        tid = st["trip_id"]
-        if tid not in trips:
-            continue
-        seq = int(st["stop_sequence"])
-        if tid not in first or seq < first[tid][0]:
-            first[tid] = (seq, st["departure_time"] or st["arrival_time"], st["stop_id"])
-        if tid not in last or seq > last[tid][0]:
-            last[tid] = (seq, st["arrival_time"] or st["departure_time"], st["stop_id"])
-    names_of = {s["stop_id"]: s["stop_name"] for s in rows(z, "stops.txt")}
-    dates = service_dates(z)
     today = datetime.now(ZoneInfo("Europe/Paris")).date()
     wanted = [(today + timedelta(days=i)).strftime("%Y%m%d") for i in range(days)]
+    table = departure_table(z, list(routes), wanted)
     for rid, r in sorted(routes.items(), key=lambda kv: kv[1]["route_short_name"]):
+        n = sum(len(v) for per in table[rid].values() for v in per.values())
         print(f"{rid} court={r['route_short_name']!r} long={r['route_long_name']!r} type={r['route_type']} "
-              f"réseau={agencies.get(r.get('agency_id'), '?')!r} : {sum(t['route_id'] == rid for t in trips.values())} trajets")
-        by_dir = defaultdict(list)
-        for tid, t in trips.items():
-            if t["route_id"] == rid and tid in first:
-                by_dir[t.get("direction_id", "")].append(tid)
-        for direction, tids in sorted(by_dir.items()):
-            ends = Counter((names_of.get(first[t][2], first[t][2]), names_of.get(last[t][2], last[t][2])) for t in tids)
-            (a, b), _ = ends.most_common(1)[0]
-            print(f"  sens {direction or '-'} : {a} → {b}")
+              f"réseau={agencies.get(r.get('agency_id'), '?')!r} : {n} départs sur {days} jours")
+        for (a, b), per in table[rid].items():
+            print(f"  {a} → {b}")
             for d in wanted:
-                deps = sorted(first[t][1][:5] for t in tids if d in dates.get(trips[t]["service_id"], ()))
+                deps = per[d]
                 day = date(int(d[:4]), int(d[4:6]), int(d[6:]))
                 label = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")[day.weekday()] + day.strftime(" %d/%m")
                 print(f"    {label} : {len(deps)} départs" + (f" ({deps[0]} → {deps[-1]}) : " + " ".join(deps) if deps else ""))

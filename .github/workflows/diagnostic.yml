@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
 
       - name: Télécharger le GTFS IDFM
-        if: inputs.outil == 'gtfs'
+        if: inputs.outil == 'gtfs' || (inputs.outil == 'opendata' && contains(inputs.args, '--compare-gtfs'))
         run: |
           curl --fail --location --retry 3 --retry-delay 20 -o IDFM-gtfs.zip \
             https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip
