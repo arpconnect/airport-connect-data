@@ -588,6 +588,9 @@ FARE_KEYS = {
     "on_board_sms_card": ["full"], "navigo_jour": ["full"], "navigo_semaine": ["full"], "navigo_mois": ["full"],
     "paris_visite": ["day1", "day2", "day3", "day5"], "liberte_plus": ["airports", "metro_train_rer", "bus_tram"],
     "navigo_easy_card": ["full"],
+    # Navettes Aérobus de Beauvais (8 décembre 2026) : billet de l'exploitant, adulte aller simple, en ligne et sur place
+    # (site de l'aéroport Paris-Beauvais, relevé du 8 décembre 2026).
+    "aerobus": ["full", "on_site"],
 }
 
 
