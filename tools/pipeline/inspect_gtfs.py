@@ -8,6 +8,7 @@ disparue (stop_missing, place_stop_missing) : on retrouve le quai qui l'a rempla
     python3 tools/pipeline/inspect_gtfs.py IDFM-gtfs.zip --stop IDFM:487507
     python3 tools/pipeline/inspect_gtfs.py IDFM-gtfs.zip --route IDFM:C00231   (nom, couleurs, réseau)
     python3 tools/pipeline/inspect_gtfs.py IDFM-gtfs.zip --calendar IDFM:C01161   (trajets par jour de service)
+    python3 tools/pipeline/inspect_gtfs.py IDFM-gtfs.zip --departures A01 --days 3   (départs au premier arrêt, jour par jour)
 
 Les filtres se cumulent (ET). Bibliothèque standard uniquement.
 """
@@ -20,7 +21,7 @@ import json
 import math
 import sys
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,6 +56,52 @@ def service_dates(z: zipfile.ZipFile) -> dict:
         for c in rows(z, "calendar_dates.txt"):
             (out[c["service_id"]].add if c["exception_type"] == "1" else out[c["service_id"]].discard)(c["date"])
     return out
+
+
+def departures(z: zipfile.ZipFile, names: list, days: int) -> None:
+    """Départs au premier arrêt, jour de service par jour de service, des lignes nommées (route_short_name exact, tout
+    mode) sur les `days` jours qui suivent aujourd'hui (heure de Paris) : pour comparer le GTFS à l'offre annoncée par
+    l'exploitant (7 décembre 2026 : navettes Aérobus de Beauvais)."""
+    from datetime import date, datetime, timedelta
+    from zoneinfo import ZoneInfo
+    agencies = {a["agency_id"]: a["agency_name"] for a in rows(z, "agency.txt")}
+    routes = {r["route_id"]: r for r in rows(z, "routes.txt") if r["route_short_name"] in names}
+    for name in names:
+        if not any(r["route_short_name"] == name for r in routes.values()):
+            print(f"AUCUNE LIGNE {name!r} dans le GTFS")
+    if not routes:
+        return
+    trips = {t["trip_id"]: t for t in rows(z, "trips.txt") if t["route_id"] in routes}
+    first, last = {}, {}
+    for st in rows(z, "stop_times.txt"):
+        tid = st["trip_id"]
+        if tid not in trips:
+            continue
+        seq = int(st["stop_sequence"])
+        if tid not in first or seq < first[tid][0]:
+            first[tid] = (seq, st["departure_time"] or st["arrival_time"], st["stop_id"])
+        if tid not in last or seq > last[tid][0]:
+            last[tid] = (seq, st["arrival_time"] or st["departure_time"], st["stop_id"])
+    names_of = {s["stop_id"]: s["stop_name"] for s in rows(z, "stops.txt")}
+    dates = service_dates(z)
+    today = datetime.now(ZoneInfo("Europe/Paris")).date()
+    wanted = [(today + timedelta(days=i)).strftime("%Y%m%d") for i in range(days)]
+    for rid, r in sorted(routes.items(), key=lambda kv: kv[1]["route_short_name"]):
+        print(f"{rid} court={r['route_short_name']!r} long={r['route_long_name']!r} type={r['route_type']} "
+              f"réseau={agencies.get(r.get('agency_id'), '?')!r} : {sum(t['route_id'] == rid for t in trips.values())} trajets")
+        by_dir = defaultdict(list)
+        for tid, t in trips.items():
+            if t["route_id"] == rid and tid in first:
+                by_dir[t.get("direction_id", "")].append(tid)
+        for direction, tids in sorted(by_dir.items()):
+            ends = Counter((names_of.get(first[t][2], first[t][2]), names_of.get(last[t][2], last[t][2])) for t in tids)
+            (a, b), _ = ends.most_common(1)[0]
+            print(f"  sens {direction or '-'} : {a} → {b}")
+            for d in wanted:
+                deps = sorted(first[t][1][:5] for t in tids if d in dates.get(trips[t]["service_id"], ()))
+                day = date(int(d[:4]), int(d[4:6]), int(d[6:]))
+                label = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")[day.weekday()] + day.strftime(" %d/%m")
+                print(f"    {label} : {len(deps)} départs" + (f" ({deps[0]} → {deps[-1]}) : " + " ".join(deps) if deps else ""))
 
 
 def calendar(z: zipfile.ZipFile, route_ids: list) -> None:
@@ -129,11 +176,19 @@ def main() -> int:
     ap.add_argument("--line", action="append", default=[],
                     help="route_short_name exact (répétable), avec --type : lignes trouvées, trajets par jour et arrêts")
     ap.add_argument("--type", type=int, help="route_type GTFS pour --line (1 métro, 0 tramway, 2 train, 3 bus)")
+    ap.add_argument("--departures", action="append", default=[],
+                    help="route_short_name exact (répétable), tout mode : départs au premier arrêt, jour par jour")
+    ap.add_argument("--days", type=int, default=3, help="jours de service lus par --departures (défaut 3)")
     args = ap.parse_args()
-    if not (args.near or args.name or args.area or args.stop or args.route or args.calendar or args.line):
-        ap.error("au moins un filtre : --near, --name, --area, --stop, --route, --calendar ou --line")
+    if not (args.near or args.name or args.area or args.stop or args.route or args.calendar or args.line
+            or args.departures):
+        ap.error("au moins un filtre : --near, --name, --area, --stop, --route, --calendar, --line ou --departures")
 
     z = zipfile.ZipFile(args.gtfs_zip)
+    if args.departures:
+        departures(z, args.departures, args.days)
+        if not (args.near or args.name or args.area or args.stop or args.route or args.calendar or args.line):
+            return 0
     if args.line:
         find_lines(z, args.line, args.type)
         if not (args.near or args.name or args.area or args.stop or args.route or args.calendar):
