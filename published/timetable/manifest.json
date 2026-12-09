@@ -1,40 +1,40 @@
 {
   "schema": "airport-connect/timetable-manifest@1",
   "db_schema_version": 5,
-  "version": "20261208-a8ed1b74944b",
-  "generated_at": "2026-12-08T20:04:22+00:00",
+  "version": "20261209-1a567d569b5a",
+  "generated_at": "2026-12-09T16:57:40+00:00",
   "source": {
     "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
-    "sha256": "db1a5db7bca11a77f49797fb79750a0997b3d7be8f6973a5979a5c75d8d1883c"
+    "sha256": "48c569e68f620a98079c89241a9545fc5df371b1e867fd64a2aa7fb145a85c9c"
   },
   "inputs": {
     "sha256": "7afc515d34dbecdb1fec439feb992080ea21efd446dbfc211be41667f8fb95fb"
   },
   "validity": {
-    "start": "2026-12-08",
-    "end": "2027-01-06",
+    "start": "2026-12-09",
+    "end": "2027-01-07",
     "days": 30,
-    "first_service_date": "2026-12-05"
+    "first_service_date": "2026-12-06"
   },
   "file": {
-    "name": "timetable-20261208-a8ed1b74944b.sqlite.gz",
-    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261208-a8ed1b74944b/timetable-20261208-a8ed1b74944b.sqlite.gz",
+    "name": "timetable-20261209-1a567d569b5a.sqlite.gz",
+    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261209-1a567d569b5a/timetable-20261209-1a567d569b5a.sqlite.gz",
     "encoding": "gzip",
-    "bytes_gzip": 5291949,
-    "sha256_gzip": "bdffe2e41077d10ad7b812f964c63b278bffbef82633634ff6ac75030b0d5e2b",
-    "bytes": 14491648,
-    "sha256": "a8ed1b74944b3699f72d4d10f28601b26b30587f8713cd36c380ecbb5bdf5b5a"
+    "bytes_gzip": 5214448,
+    "sha256_gzip": "b378eb329ed0a27b12034ee39b3e057da65dcc7a606fcd842e0ccad632793f65",
+    "bytes": 14381056,
+    "sha256": "1a567d569b5ab20b39bd9e154bfbdb0081cbb8bb89f77a7d5cf9527765ee0987"
   },
   "counts": {
     "lines_active": 50,
     "lines_future": 4,
-    "stop_areas": 801,
+    "stop_areas": 802,
     "stop_points": 1696,
     "places": 20,
-    "services": 254,
-    "patterns": 850,
-    "trips": 38148,
-    "stop_times": 882629,
+    "services": 245,
+    "patterns": 713,
+    "trips": 37381,
+    "stop_times": 881515,
     "duplicate_trips_removed": 83,
     "adjustments_published": 0,
     "transfers": 5220,
@@ -84,8 +84,8 @@
       "CDGVAL": 572,
       "METRO_14": 4815,
       "ORLYVAL": 433,
-      "RER_B": 5658,
-      "RER_C": 4343,
+      "RER_B": 5078,
+      "RER_C": 4156,
       "T11": 1031,
       "T7": 767,
       "T9": 1366
@@ -136,65 +136,13 @@
       "CDGVAL": 572,
       "METRO_14": 915,
       "ORLYVAL": 312,
-      "RER_B": 547,
+      "RER_B": 548,
       "RER_C": 642,
       "T11": 317,
       "T7": 291,
       "T9": 399
     },
     "trips_by_day": {
-      "2026-12-08": {
-        "BUS_133": 305,
-        "BUS_143": 243,
-        "BUS_148": 289,
-        "BUS_152": 204,
-        "BUS_183": 178,
-        "BUS_247": 20,
-        "BUS_249": 233,
-        "BUS_250": 90,
-        "BUS_350": 117,
-        "BUS_351": 101,
-        "BUS_4121": 64,
-        "BUS_480": 73,
-        "BUS_5154": 50,
-        "BUS_607": 136,
-        "BUS_609": 224,
-        "BUS_610": 90,
-        "BUS_703": 50,
-        "BUS_7708": 18,
-        "BUS_7720": 93,
-        "BUS_9112": 58,
-        "BUS_9501": 67,
-        "BUS_9502": 119,
-        "BUS_9504": 93,
-        "BUS_9509": 89,
-        "BUS_9517": 123,
-        "BUS_9518": 108,
-        "BUS_A01": 43,
-        "BUS_A04": 7,
-        "BUS_EX100": 64,
-        "BUS_EX19": 51,
-        "BUS_EX93": 47,
-        "BUS_N1": 175,
-        "BUS_N131": 8,
-        "BUS_N139": 16,
-        "BUS_N140": 9,
-        "BUS_N143": 24,
-        "BUS_N2": 281,
-        "BUS_N22": 44,
-        "BUS_N31": 26,
-        "BUS_N42": 35,
-        "BUS_R4": 79,
-        "BUS_TBUS1": 105,
-        "CDGVAL": 572,
-        "METRO_14": 863,
-        "ORLYVAL": 300,
-        "RER_B": 546,
-        "RER_C": 488,
-        "T11": 317,
-        "T7": 291,
-        "T9": 399
-      },
       "2026-12-09": {
         "BUS_133": 305,
         "BUS_143": 243,
@@ -241,8 +189,8 @@
         "CDGVAL": 572,
         "METRO_14": 859,
         "ORLYVAL": 301,
-        "RER_B": 547,
-        "RER_C": 488,
+        "RER_B": 548,
+        "RER_C": 486,
         "T11": 317,
         "T7": 291,
         "T9": 399
@@ -396,7 +344,7 @@
         "CDGVAL": 572,
         "METRO_14": 713,
         "ORLYVAL": 282,
-        "RER_B": 461,
+        "RER_B": 459,
         "RER_C": 640,
         "T11": 256,
         "T7": 239,
@@ -554,6 +502,58 @@
         "T11": 317,
         "T7": 291,
         "T9": 399
+      },
+      "2026-12-16": {
+        "BUS_133": 305,
+        "BUS_143": 243,
+        "BUS_148": 283,
+        "BUS_152": 204,
+        "BUS_183": 178,
+        "BUS_247": 20,
+        "BUS_249": 233,
+        "BUS_250": 90,
+        "BUS_350": 117,
+        "BUS_351": 101,
+        "BUS_4121": 64,
+        "BUS_480": 73,
+        "BUS_5154": 50,
+        "BUS_607": 136,
+        "BUS_609": 224,
+        "BUS_610": 90,
+        "BUS_703": 50,
+        "BUS_7708": 18,
+        "BUS_7720": 93,
+        "BUS_9112": 58,
+        "BUS_9501": 67,
+        "BUS_9502": 119,
+        "BUS_9504": 93,
+        "BUS_9509": 89,
+        "BUS_9517": 123,
+        "BUS_9518": 108,
+        "BUS_A01": 27,
+        "BUS_A04": 4,
+        "BUS_EX100": 64,
+        "BUS_EX19": 51,
+        "BUS_EX93": 47,
+        "BUS_N1": 175,
+        "BUS_N131": 8,
+        "BUS_N139": 16,
+        "BUS_N140": 9,
+        "BUS_N143": 24,
+        "BUS_N2": 281,
+        "BUS_N22": 44,
+        "BUS_N31": 26,
+        "BUS_N42": 35,
+        "BUS_R4": 79,
+        "BUS_TBUS1": 105,
+        "CDGVAL": 572,
+        "METRO_14": 859,
+        "ORLYVAL": 301,
+        "RER_B": 547,
+        "RER_C": 492,
+        "T11": 317,
+        "T7": 291,
+        "T9": 399
       }
     }
   },
@@ -564,7 +564,25 @@
         "line": "BUS_7813",
         "route_id": "IDFM:C02893",
         "service_from": "2027-01-04",
-        "days_left": 27
+        "days_left": 26
+      }
+    },
+    {
+      "code": "line_service_ends",
+      "detail": {
+        "line": "METRO_14",
+        "last_service_date": "2026-12-31",
+        "operator_last_date": "2027-01-07",
+        "operator": "RATP"
+      }
+    },
+    {
+      "code": "line_service_ends",
+      "detail": {
+        "line": "T7",
+        "last_service_date": "2026-12-31",
+        "operator_last_date": "2027-01-07",
+        "operator": "RATP"
       }
     },
     {
@@ -609,15 +627,6 @@
         "line": "BUS_249",
         "dates": [
           "2027-01-01"
-        ]
-      }
-    },
-    {
-      "code": "line_days_missing",
-      "detail": {
-        "line": "BUS_9504",
-        "dates": [
-          "2027-01-03"
         ]
       }
     }
