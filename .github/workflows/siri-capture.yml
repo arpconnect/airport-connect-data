@@ -30,6 +30,10 @@ on:
         description: "Numéro de la tranche (1 pour lancer une capture)"
         required: false
         default: "1"
+      interval:
+        description: "Secondes entre deux lectures (30 à 600 ; requête ligne : quota de 1 500 appels par jour, 75 s ou plus)"
+        required: false
+        default: "30"
 
 permissions:
   contents: read
@@ -63,14 +67,16 @@ jobs:
           LABEL: ${{ inputs.label }}
           UNTIL: ${{ inputs.until }}
           PART: ${{ inputs.part }}
+          INTERVAL: ${{ inputs.interval || '30' }}
         run: |
           case "$LABEL" in *[!A-Za-z0-9_-]*|"") echo "::error::nom de capture : lettres, chiffres, - et _"; exit 2;; esac
           case "$PART" in *[!0-9]*|"") echo "::error::numéro de tranche entier"; exit 2;; esac
           python3 -I -c 'import os,sys; m=float(os.environ["MINUTES"]); sys.exit(0 if 0 < m <= 300 else 2)'
+          python3 -I -c 'import os,sys; i=float(os.environ["INTERVAL"]); sys.exit(0 if 30 <= i <= 600 else 2)'
           until_args=()
           [ -n "$UNTIL" ] && until_args=(--until "$UNTIL")
           python3 -I tools/pipeline/siri_capture.py --proxy "$PROXY" --quais "$QUAIS" --minutes "$MINUTES" \
-            "${until_args[@]}" --out "$LABEL-p$PART.jsonl.gz"
+            --interval "$INTERVAL" "${until_args[@]}" --out "$LABEL-p$PART.jsonl.gz"
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -89,6 +95,7 @@ jobs:
           LABEL: ${{ inputs.label }}
           UNTIL: ${{ inputs.until }}
           PART: ${{ inputs.part }}
+          INTERVAL: ${{ inputs.interval || '30' }}
         run: |
           left="$(python3 -I -c 'import os,sys,time; sys.path.insert(0,"tools/pipeline"); import siri_capture as sc; print(int(sc.until_arg(os.environ["UNTIL"]) - time.time()))')"
           if [ "$left" -le 120 ]; then
@@ -96,5 +103,5 @@ jobs:
             exit 0
           fi
           gh workflow run siri-capture.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
-            -f quais="$QUAIS" -f minutes="$MINUTES" -f label="$LABEL" -f until="$UNTIL" -f part="$((PART + 1))"
+            -f quais="$QUAIS" -f minutes="$MINUTES" -f label="$LABEL" -f until="$UNTIL" -f part="$((PART + 1))" -f interval="$INTERVAL"
           echo "::notice title=Tranche suivante::$LABEL, tranche $((PART + 1)), encore $((left / 60)) min."
