@@ -235,6 +235,7 @@ class Item:
     source: str                  # "timetable" | "paired" | "added"
     aimed: Optional[int] = None  # heure prévue par l'exploitant (AimedDepartureTime) d'un passage lu ; avance ou retard (R-59)
     planned_destination: Optional[str] = None  # terminus du GTFS quand IDFM en annonce un autre (R-152, terminus modifié)
+    recorded: Optional[int] = None  # RecordedAtTime du passage lu, mesuré ou supprimé : « Signalé à » de la fiche ligne (R-105)
 
 
 @dataclass
@@ -333,7 +334,7 @@ def merge(events: list, eligible: frozenset, visits: Iterable[Visit], route_id: 
         dest, planned = announced_destination(v, e.destination, known, stop_name)
         if v.cancelled or v.measured:
             items.append(Item(v.time, int(e.epoch), "cancelled" if v.cancelled else "realtime", e.stop_point,
-                              dest, e.pattern_id, e.seq, "paired", v.aimed, planned))
+                              dest, e.pattern_id, e.seq, "paired", v.aimed, planned, v.recorded))
         elif key in eligible:
             items.append(Item(int(e.epoch), int(e.epoch), "theoretical", e.stop_point, dest,
                               e.pattern_id, e.seq, "paired", None, planned))
@@ -346,7 +347,7 @@ def merge(events: list, eligible: frozenset, visits: Iterable[Visit], route_id: 
         if v.departed:
             continue
         items.append(Item(v.time, v.aimed, "cancelled" if v.cancelled else "realtime", v.stop_point,
-                          stop_name(v.destination), None, None, "added", v.aimed))
+                          stop_name(v.destination), None, None, "added", v.aimed, None, v.recorded))
 
     items = [i for i in items if visible(i.state, i.epoch, now)]
     items.sort(key=lambda i: (i.epoch, i.stop_point, i.destination, i.state, i.base_epoch or 0))
