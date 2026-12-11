@@ -95,6 +95,39 @@ check("date de fin avant la durée : arrêt à la date de fin", stats["polls"], 
 check("date de fin en heure de Paris", sc.until_arg("2026-12-10T01:00"), 1796860800.0)
 check("date de fin avec décalage", sc.until_arg("2026-12-10T00:00:00+00:00"), 1796860800.0)
 
+LINE_BODY = json.dumps({"Siri": {"ServiceDelivery": {"ResponseTimestamp": "2026-12-11T18:21:00.000Z",
+                                                     "EstimatedTimetableDelivery": [{"x": 1}]}}})
+
+
+def line_opener(req, timeout=30):
+    class R(io.BytesIO):
+        status = 200
+        headers = {"X-RateLimit-Remaining": "999", "Content-Type": "application/json"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    check("requête ligne : chemin et LineRef", req.full_url,
+          "https://proxy/requete-ligne?LineRef=STIF%3ALine%3A%3AC01299%3A")
+    return R(LINE_BODY.encode("utf-8"))
+
+
+clock = Clock()
+out = io.StringIO()
+sc.capture(["LINE:C01299"], "https://proxy", 0.4, 30, out, clock=clock, sleep=clock.sleep, opener=line_opener)
+row = json.loads(out.getvalue().splitlines()[0])
+check("requête ligne : réponse gardée entière, en-têtes de quota", (row["line"], row["response_ts"],
+      row["delivery"]["EstimatedTimetableDelivery"], row["headers"]),
+      ("C01299", "2026-12-11T18:21:00.000Z", [{"x": 1}], {"x-ratelimit-remaining": "999"}))
+check("cibles : quais et lignes", sc.quais_arg("IDFM:1,LINE:C01299"), ["IDFM:1", "LINE:C01299"])
+try:
+    sc.quais_arg("LINE:../x")
+    check("ligne mal formée refusée", False, True)
+except Exception:
+    check("ligne mal formée refusée", True, True)
+
 try:
     sc.capture([f"IDFM:{i}" for i in range(60)], "https://proxy", 1, 30, io.StringIO())
     check("plus de 100 requêtes par minute refusées", False, True)

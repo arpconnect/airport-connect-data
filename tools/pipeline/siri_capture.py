@@ -11,6 +11,10 @@ Une capture de plusieurs jours se fait en tranches enchaînées (`--until`, heur
 à la fin de sa durée ou à la date de fin, et le traitement `siri-capture` relance la suivante tant que la date de fin
 n'est pas atteinte (demande de Julien du 7 décembre 2026 : jusqu'au mercredi 9 décembre au moins).
 
+Une cible « LINE:<code C> » lit la requête ligne de PRIM (`/requete-ligne?LineRef=STIF:Line::<code C>:`, toute une
+ligne en un appel ; relevé du 11 décembre 2026, voie 2 de docs/releve-suivi-de-course.md) : la réponse est gardée
+entière (`delivery`), avec les en-têtes de quota de la réponse, sa forme n'étant pas documentée.
+
 Garde-fous (R-83) : 0,3 s entre deux requêtes ; au premier HTTP 429, la série en cours s'arrête et la capture attend
 `RATE_LIMIT_WAIT_S` avant de reprendre ; elle s'arrête après `MAX_RATE_LIMITED` refus de suite. Au plus
 `MAX_PER_MINUTE` requêtes par minute (limite du proxy : 120 par minute et par adresse). Bibliothèque standard uniquement.
@@ -26,6 +30,8 @@ import gzip
 import json
 import sys
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -51,11 +57,47 @@ def until_arg(text: str) -> float:
     return (moment if moment.tzinfo else moment.replace(tzinfo=PARIS)).timestamp()
 
 
+LINE_PREFIX = "LINE:"
+
+
 def quais_arg(text: str) -> list:
     quais = [q.strip() for q in text.split(",") if q.strip()]
-    if not quais or any(not q.startswith("IDFM:") for q in quais):
-        raise argparse.ArgumentTypeError("liste de quais « IDFM:… » séparés par des virgules")
+    ok = all(q.startswith("IDFM:") or (q.startswith(LINE_PREFIX) and q[len(LINE_PREFIX):].isalnum()) for q in quais)
+    if not quais or not ok:
+        raise argparse.ArgumentTypeError("liste de quais « IDFM:… » ou de lignes « LINE:C01299 », séparés par des virgules")
     return list(dict.fromkeys(quais))
+
+
+def read_line(proxy: str, code: str, opener=urllib.request.urlopen):
+    """(statut HTTP, texte, en-têtes de quota) d'une requête ligne ; (None, None, {}) sur une erreur de réseau."""
+    url = f"{proxy.rstrip('/')}/requete-ligne?" + urllib.parse.urlencode({"LineRef": f"STIF:Line::{code}:"})
+    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "AirportConnect-SiriCapture/1"})
+    try:
+        with opener(req, timeout=60) as resp:
+            headers = {k.lower(): v for k, v in (getattr(resp, "headers", None) or {}).items()
+                       if any(w in k.lower() for w in ("limit", "quota", "remaining", "airportconnect"))}
+            return resp.status, resp.read().decode("utf-8", "replace"), headers
+    except urllib.error.HTTPError as e:
+        return e.code, "", {}
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return None, None, {}
+
+
+def record_line(poll_at: float, line: str, status, text, headers) -> dict:
+    """Une lecture de requête ligne : réponse entière (ServiceDelivery), ou l'échec."""
+    row = {"t": round(poll_at, 1), "line": line, "http": status}
+    if headers:
+        row["headers"] = headers
+    if status != 200 or not text:
+        return row
+    try:
+        delivery = json.loads(text)["Siri"]["ServiceDelivery"]
+        row["response_ts"] = delivery.get("ResponseTimestamp")
+        row["delivery"] = delivery
+    except (ValueError, KeyError, TypeError):
+        row["error"] = "réponse illisible"
+        row["text"] = text[:2000]
+    return row
 
 
 def record(poll_at: float, sp: str, status, text) -> dict:
@@ -90,11 +132,16 @@ def capture(quais: list, proxy: str, minutes: float, interval: float, out, clock
         started = clock()
         hit = False
         for sp in quais:
-            status, text = sa.read_quai(proxy, sp, opener)
+            if sp.startswith(LINE_PREFIX):
+                status, text, headers = read_line(proxy, sp[len(LINE_PREFIX):], opener)
+                row = record_line(clock(), sp[len(LINE_PREFIX):], status, text, headers)
+            else:
+                status, text = sa.read_quai(proxy, sp, opener)
+                row = record(clock(), sp, status, text)
             stats["requests"] += 1
             if status != 200:
                 stats["errors"] += 1
-            out.write(json.dumps(record(clock(), sp, status, text), ensure_ascii=False, separators=(",", ":")) + "\n")
+            out.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
             if status == 429:
                 hit = True
                 break

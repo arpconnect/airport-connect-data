@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       quais:
-        description: "Quais IDFM:… séparés par des virgules"
+        description: "Quais IDFM:… ou lignes LINE:C… (requête ligne), séparés par des virgules"
         required: true
       minutes:
         description: "Durée d'une tranche en minutes (300 au plus)"
