@@ -1,29 +1,29 @@
 {
   "schema": "airport-connect/timetable-manifest@1",
   "db_schema_version": 5,
-  "version": "20261215-d9607cfbba9a",
-  "generated_at": "2026-12-16T09:32:11+00:00",
+  "version": "20261216-6df7314bca41",
+  "generated_at": "2026-12-16T22:40:05+00:00",
   "source": {
     "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
-    "sha256": "4e3c1757d0e56a897dc87753ea6cf4eae5d3ed1de4170f2ae7baa53e8ed22b4f"
+    "sha256": "030fa2df4ab2553fa2e383809a149fedf1f2fcaad902cd8c206daf046438f5e4"
   },
   "inputs": {
     "sha256": "7afc515d34dbecdb1fec439feb992080ea21efd446dbfc211be41667f8fb95fb"
   },
   "validity": {
-    "start": "2026-12-15",
+    "start": "2026-12-16",
     "end": "2027-01-14",
-    "days": 31,
+    "days": 30,
     "first_service_date": "2026-12-13"
   },
   "file": {
-    "name": "timetable-20261215-d9607cfbba9a.sqlite.gz",
-    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261215-d9607cfbba9a/timetable-20261215-d9607cfbba9a.sqlite.gz",
+    "name": "timetable-20261216-6df7314bca41.sqlite.gz",
+    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261216-6df7314bca41/timetable-20261216-6df7314bca41.sqlite.gz",
     "encoding": "gzip",
-    "bytes_gzip": 5241018,
-    "sha256_gzip": "53590ab2a7f9c1cbab023d4c86c1324c99460efc2e2cc1fddfcdd426aa486952",
-    "bytes": 14454784,
-    "sha256": "d9607cfbba9a7a0c8e2907c17dd2f42e28a6f6d028b7dddc02be3bbf94de717b"
+    "bytes_gzip": 5300219,
+    "sha256_gzip": "ea2698e003c6f49d35281775d4166331f44166196fc1da455c1ad8409e7b1663",
+    "bytes": 14667776,
+    "sha256": "6df7314bca41a9c7b87e874d5189daaa9821c962681afd93a6d807c4be1cc1ea"
   },
   "counts": {
     "lines_active": 50,
@@ -31,10 +31,10 @@
     "stop_areas": 802,
     "stop_points": 1696,
     "places": 20,
-    "services": 255,
+    "services": 254,
     "patterns": 683,
-    "trips": 37747,
-    "stop_times": 887667,
+    "trips": 38226,
+    "stop_times": 900395,
     "duplicate_trips_removed": 82,
     "adjustments_published": 0,
     "transfers": 5220,
@@ -85,7 +85,7 @@
       "METRO_14": 4815,
       "ORLYVAL": 433,
       "RER_B": 4832,
-      "RER_C": 3671,
+      "RER_C": 4150,
       "T11": 1242,
       "T7": 767,
       "T9": 1366
@@ -190,7 +190,7 @@
         "METRO_14": 859,
         "ORLYVAL": 301,
         "RER_B": 547,
-        "RER_C": 487,
+        "RER_C": 479,
         "T11": 317,
         "T7": 291,
         "T9": 399
