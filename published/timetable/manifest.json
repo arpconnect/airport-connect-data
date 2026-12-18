@@ -1,29 +1,29 @@
 {
   "schema": "airport-connect/timetable-manifest@1",
   "db_schema_version": 5,
-  "version": "20261217-25bfd01a0f59",
-  "generated_at": "2026-12-18T09:48:23+00:00",
+  "version": "20261218-1a3fc87e8867",
+  "generated_at": "2026-12-18T19:50:40+00:00",
   "source": {
     "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
-    "sha256": "e4eb2f4bb3f8446a461d0c8b6c4614627831300974d6cf137ab1095a0d806abc"
+    "sha256": "4a5632456086f0778833dae66dde916af0b0cb0ffae7286b99af02f72544eb6e"
   },
   "inputs": {
     "sha256": "7afc515d34dbecdb1fec439feb992080ea21efd446dbfc211be41667f8fb95fb"
   },
   "validity": {
-    "start": "2026-12-17",
+    "start": "2026-12-18",
     "end": "2027-01-16",
-    "days": 31,
+    "days": 30,
     "first_service_date": "2026-12-15"
   },
   "file": {
-    "name": "timetable-20261217-25bfd01a0f59.sqlite.gz",
-    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261217-25bfd01a0f59/timetable-20261217-25bfd01a0f59.sqlite.gz",
+    "name": "timetable-20261218-1a3fc87e8867.sqlite.gz",
+    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261218-1a3fc87e8867/timetable-20261218-1a3fc87e8867.sqlite.gz",
     "encoding": "gzip",
-    "bytes_gzip": 5872437,
-    "sha256_gzip": "020cb150cf9509122101c4bd229863c592c4d31eec7a1528ba92b3a721ec373a",
-    "bytes": 16441344,
-    "sha256": "25bfd01a0f593a9cb810fb374a084acdebb76a2e1b960fe515de4ab6ec2facb7"
+    "bytes_gzip": 5778063,
+    "sha256_gzip": "bf78df765ded6b6e485de584a2a06f3c3583209cb127db0d195c3fd82d8d3809",
+    "bytes": 16195584,
+    "sha256": "1a3fc87e886791f4aeab08bbf9fe378279f56e8e0b9bbdd901b6517c308830ac"
   },
   "counts": {
     "lines_active": 50,
@@ -31,21 +31,21 @@
     "stop_areas": 802,
     "stop_points": 1696,
     "places": 20,
-    "services": 256,
+    "services": 250,
     "patterns": 694,
-    "trips": 42026,
-    "stop_times": 1014049,
+    "trips": 41679,
+    "stop_times": 997098,
     "duplicate_trips_removed": 82,
     "adjustments_published": 0,
     "transfers": 5220,
     "trips_per_line": {
       "BUS_133": 2178,
       "BUS_143": 1641,
-      "BUS_148": 3192,
-      "BUS_152": 2489,
-      "BUS_183": 1666,
+      "BUS_148": 2903,
+      "BUS_152": 2285,
+      "BUS_183": 1492,
       "BUS_247": 40,
-      "BUS_249": 2361,
+      "BUS_249": 2128,
       "BUS_250": 207,
       "BUS_350": 781,
       "BUS_351": 675,
@@ -63,7 +63,7 @@
       "BUS_9502": 311,
       "BUS_9504": 342,
       "BUS_9509": 248,
-      "BUS_9517": 582,
+      "BUS_9517": 561,
       "BUS_9518": 172,
       "BUS_A01": 105,
       "BUS_A04": 27,
@@ -85,7 +85,7 @@
       "METRO_14": 4815,
       "ORLYVAL": 433,
       "RER_B": 5042,
-      "RER_C": 3724,
+      "RER_C": 4298,
       "T11": 1242,
       "T7": 767,
       "T9": 1366
@@ -115,7 +115,7 @@
       "BUS_9502": 119,
       "BUS_9504": 93,
       "BUS_9509": 89,
-      "BUS_9517": 126,
+      "BUS_9517": 123,
       "BUS_9518": 108,
       "BUS_A01": 74,
       "BUS_A04": 18,
