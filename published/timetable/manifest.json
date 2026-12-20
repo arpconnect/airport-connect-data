@@ -1,11 +1,11 @@
 {
   "schema": "airport-connect/timetable-manifest@1",
   "db_schema_version": 5,
-  "version": "20261219-74e111448029",
-  "generated_at": "2026-12-20T09:31:52+00:00",
+  "version": "20261219-f10ec4ab4839",
+  "generated_at": "2026-12-20T19:23:58+00:00",
   "source": {
     "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
-    "sha256": "8cf7cfe0b95f785f3997581eab02a843d838d689f0f50c5d786dfcde70fa53c1"
+    "sha256": "d7e154b074d6fdb19b4cabff0c3d0959166bb379fa3c4a9d9a9d8121f14fe9b8"
   },
   "inputs": {
     "sha256": "7afc515d34dbecdb1fec439feb992080ea21efd446dbfc211be41667f8fb95fb"
@@ -17,13 +17,13 @@
     "first_service_date": "2026-12-17"
   },
   "file": {
-    "name": "timetable-20261219-74e111448029.sqlite.gz",
-    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261219-74e111448029/timetable-20261219-74e111448029.sqlite.gz",
+    "name": "timetable-20261219-f10ec4ab4839.sqlite.gz",
+    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261219-f10ec4ab4839/timetable-20261219-f10ec4ab4839.sqlite.gz",
     "encoding": "gzip",
-    "bytes_gzip": 5740163,
-    "sha256_gzip": "adfe83a859d9650d990c4ddd18d642dac92384b13a0f74094e43b151dba9b399",
-    "bytes": 15945728,
-    "sha256": "74e1114480297907284e4a6804b00246d6929e4cc74abe61f94ea24099825a2d"
+    "bytes_gzip": 5802301,
+    "sha256_gzip": "b1c8c116fbbd8ee1de090c7d9abbb32f8b4860da245c0ed58e499b2df07ebd59",
+    "bytes": 16162816,
+    "sha256": "f10ec4ab4839d3e063090bf4016f233b598e7b82e5839e1bfa77e759fedc4f56"
   },
   "counts": {
     "lines_active": 50,
@@ -33,8 +33,8 @@
     "places": 20,
     "services": 246,
     "patterns": 742,
-    "trips": 41105,
-    "stop_times": 980014,
+    "trips": 41597,
+    "stop_times": 992945,
     "duplicate_trips_removed": 82,
     "adjustments_published": 0,
     "transfers": 5220,
@@ -85,7 +85,7 @@
       "METRO_14": 4815,
       "ORLYVAL": 433,
       "RER_B": 4936,
-      "RER_C": 3830,
+      "RER_C": 4322,
       "T11": 1242,
       "T7": 767,
       "T9": 1366
