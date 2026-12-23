@@ -1,29 +1,29 @@
 {
   "schema": "airport-connect/timetable-manifest@1",
   "db_schema_version": 5,
-  "version": "20261222-8101262ffcca",
-  "generated_at": "2026-12-23T10:20:10+00:00",
+  "version": "20261223-bdf6d5498eb6",
+  "generated_at": "2026-12-23T20:46:11+00:00",
   "source": {
     "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
-    "sha256": "e1293bf5741a944079bcad84000bfbf29e4d18914fa76eddd819e4bba5a83852"
+    "sha256": "7ac63e51c039e8e1f52ad5c799ba533b603430637ac108d530493b5c7ec8bda0"
   },
   "inputs": {
     "sha256": "7afc515d34dbecdb1fec439feb992080ea21efd446dbfc211be41667f8fb95fb"
   },
   "validity": {
-    "start": "2026-12-22",
+    "start": "2026-12-23",
     "end": "2027-01-21",
-    "days": 31,
+    "days": 30,
     "first_service_date": "2026-12-20"
   },
   "file": {
-    "name": "timetable-20261222-8101262ffcca.sqlite.gz",
-    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261222-8101262ffcca/timetable-20261222-8101262ffcca.sqlite.gz",
+    "name": "timetable-20261223-bdf6d5498eb6.sqlite.gz",
+    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261223-bdf6d5498eb6/timetable-20261223-bdf6d5498eb6.sqlite.gz",
     "encoding": "gzip",
-    "bytes_gzip": 5202339,
-    "sha256_gzip": "ff1fae9ae9acf9bc10a77b3e5a71f988febfcff0ffe31854a7b7ff7ba6ce91e5",
-    "bytes": 14180352,
-    "sha256": "8101262ffcca2c7d5a5f28bde23458c123ea319fea56667a2825282b21811d87"
+    "bytes_gzip": 5231881,
+    "sha256_gzip": "061639c94a5f668431e28263a63ab0ef401786c727f54215dfc6cfea64129fbb",
+    "bytes": 14286848,
+    "sha256": "bdf6d5498eb631e46725b9e03664ff30127e695f6456847108d89098a67a617d"
   },
   "counts": {
     "lines_active": 50,
@@ -33,8 +33,8 @@
     "places": 20,
     "services": 218,
     "patterns": 791,
-    "trips": 37006,
-    "stop_times": 869492,
+    "trips": 37326,
+    "stop_times": 875701,
     "duplicate_trips_removed": 127,
     "adjustments_published": 0,
     "transfers": 5222,
@@ -58,7 +58,7 @@
       "BUS_703": 194,
       "BUS_7708": 18,
       "BUS_7720": 434,
-      "BUS_9112": 342,
+      "BUS_9112": 284,
       "BUS_9501": 133,
       "BUS_9502": 311,
       "BUS_9504": 342,
@@ -72,7 +72,7 @@
       "BUS_EX93": 110,
       "BUS_N1": 175,
       "BUS_N131": 40,
-      "BUS_N139": 115,
+      "BUS_N139": 99,
       "BUS_N140": 29,
       "BUS_N143": 72,
       "BUS_N2": 281,
@@ -85,7 +85,7 @@
       "METRO_14": 4815,
       "ORLYVAL": 433,
       "RER_B": 4595,
-      "RER_C": 3696,
+      "RER_C": 4090,
       "T11": 1242,
       "T7": 767,
       "T9": 1366
@@ -190,7 +190,7 @@
         "METRO_14": 795,
         "ORLYVAL": 301,
         "RER_B": 549,
-        "RER_C": 492,
+        "RER_C": 491,
         "T11": 255,
         "T7": 262,
         "T9": 399
