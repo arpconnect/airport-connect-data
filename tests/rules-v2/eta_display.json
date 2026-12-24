@@ -1,11 +1,11 @@
 {
   "schema": "airport-connect/rules-v2@1",
-  "rule": "Affichage du temps d'attente d'un passage (R-55 corrigée, D-16 révisée le 16 octobre 2026)",
+  "rule": "Affichage du temps d'attente d'un passage (R-55 corrigée, D-16 révisée le 16 octobre 2026, minute entamée le 24 décembre 2026)",
   "reference": "tools/reference/v2_eta.py",
   "notes": [
     "input.ms_until = heure de départ − maintenant, en millisecondes ; secondes tronquées vers zéro (division entière, comme la v1).",
     "expected.kind : minutes (minutes, blink : « 0 min » clignotant) | hidden (passage retiré de la liste).",
-    "Écart avec la v1 (tests/characterization/eta_display.json) : plus d'« À l'approche » ni d'« À l'arrêt », et aucun seuil fixe propre à l'application (les 25 s et les 24 s de la première version de D-16 sont abandonnés, avec « Imminent »). Un passage mesuré décompte jusqu'à son heure annoncée, puis affiche « 0 min », qui clignote, jusqu'à ce qu'IDFM confirme son départ (retrait à la fusion, rules-v2/realtime_merge.json) ou le repousse ; sans réponse, il est retiré 59 s après, comme un passage théorique. Le théorique est inchangé et ne clignote jamais."
+    "Écart avec la v1 (tests/characterization/eta_display.json) : plus d'« À l'approche » ni d'« À l'arrêt », et aucun seuil fixe propre à l'application (les 25 s et les 24 s de la première version de D-16 sont abandonnés, avec « Imminent »). Minute entamée (24 décembre 2026) : l'attente compte les minutes pleines restantes, « n min » de n à n + 1 minutes avant le départ, comme aux écrans des quais ; « 0 min » dans la dernière minute avant l'heure annoncée, puis jusqu'au retrait. Mesuré, il clignote dès qu'il s'affiche, jusqu'à ce qu'IDFM confirme son départ (retrait à la fusion, rules-v2/realtime_merge.json) ou le repousse ; sans réponse, il est retiré 59 s après l'heure annoncée, comme un passage théorique, qui ne clignote jamais. La v1 et la v2 jusqu'au 24 décembre 2026 arrondissaient à la minute supérieure (« 1 min » jusqu'à l'heure annoncée, « 0 min » seulement après) ; le moment du retrait est inchangé."
   ],
   "cases": [
     {
@@ -16,7 +16,7 @@
       },
       "expected": {
         "kind": "minutes",
-        "minutes": 2,
+        "minutes": 1,
         "blink": false
       }
     },
@@ -40,20 +40,20 @@
       },
       "expected": {
         "kind": "minutes",
-        "minutes": 1,
-        "blink": false
+        "minutes": 0,
+        "blink": true
       }
     },
     {
-      "id": "rt-25s-plus-de-seuil",
+      "id": "rt-25s-derniere-minute",
       "input": {
         "realtime": true,
         "ms_until": 25000
       },
       "expected": {
         "kind": "minutes",
-        "minutes": 1,
-        "blink": false
+        "minutes": 0,
+        "blink": true
       }
     },
     {
@@ -64,20 +64,20 @@
       },
       "expected": {
         "kind": "minutes",
-        "minutes": 1,
-        "blink": false
+        "minutes": 0,
+        "blink": true
       }
     },
     {
-      "id": "rt-1s",
+      "id": "rt-1s-derniere-minute",
       "input": {
         "realtime": true,
         "ms_until": 1000
       },
       "expected": {
         "kind": "minutes",
-        "minutes": 1,
-        "blink": false
+        "minutes": 0,
+        "blink": true
       }
     },
     {
@@ -194,19 +194,19 @@
       },
       "expected": {
         "kind": "minutes",
-        "minutes": 1,
+        "minutes": 0,
         "blink": false
       }
     },
     {
-      "id": "th-25s-jamais-zero",
+      "id": "th-25s-derniere-minute",
       "input": {
         "realtime": false,
         "ms_until": 25000
       },
       "expected": {
         "kind": "minutes",
-        "minutes": 1,
+        "minutes": 0,
         "blink": false
       }
     },
@@ -218,19 +218,19 @@
       },
       "expected": {
         "kind": "minutes",
-        "minutes": 1,
+        "minutes": 0,
         "blink": false
       }
     },
     {
-      "id": "th-0s",
+      "id": "th-0s-heure-atteinte",
       "input": {
         "realtime": false,
         "ms_until": 0
       },
       "expected": {
         "kind": "minutes",
-        "minutes": 1,
+        "minutes": 0,
         "blink": false
       }
     },
@@ -288,7 +288,103 @@
       },
       "expected": {
         "kind": "minutes",
+        "minutes": 1,
+        "blink": false
+      }
+    },
+    {
+      "id": "rt-119s",
+      "input": {
+        "realtime": true,
+        "ms_until": 119000
+      },
+      "expected": {
+        "kind": "minutes",
+        "minutes": 1,
+        "blink": false
+      }
+    },
+    {
+      "id": "rt-120s",
+      "input": {
+        "realtime": true,
+        "ms_until": 120000
+      },
+      "expected": {
+        "kind": "minutes",
         "minutes": 2,
+        "blink": false
+      }
+    },
+    {
+      "id": "rt-59s-derniere-minute-clignote",
+      "input": {
+        "realtime": true,
+        "ms_until": 59000
+      },
+      "expected": {
+        "kind": "minutes",
+        "minutes": 0,
+        "blink": true
+      }
+    },
+    {
+      "id": "th-59s-derniere-minute",
+      "input": {
+        "realtime": false,
+        "ms_until": 59000
+      },
+      "expected": {
+        "kind": "minutes",
+        "minutes": 0,
+        "blink": false
+      }
+    },
+    {
+      "id": "th-60s",
+      "input": {
+        "realtime": false,
+        "ms_until": 60000
+      },
+      "expected": {
+        "kind": "minutes",
+        "minutes": 1,
+        "blink": false
+      }
+    },
+    {
+      "id": "th-119s",
+      "input": {
+        "realtime": false,
+        "ms_until": 119000
+      },
+      "expected": {
+        "kind": "minutes",
+        "minutes": 1,
+        "blink": false
+      }
+    },
+    {
+      "id": "rt-1h-00-59s",
+      "input": {
+        "realtime": true,
+        "ms_until": 3659000
+      },
+      "expected": {
+        "kind": "minutes",
+        "minutes": 60,
+        "blink": false
+      }
+    },
+    {
+      "id": "rt-1h-01",
+      "input": {
+        "realtime": true,
+        "ms_until": 3660000
+      },
+      "expected": {
+        "kind": "minutes",
+        "minutes": 61,
         "blink": false
       }
     }

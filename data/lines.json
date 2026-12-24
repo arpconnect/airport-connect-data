@@ -905,12 +905,12 @@
         "long_name": "7813",
         "route_type": 3,
         "network": "Lignes Île-de-France Ouest",
-        "color": "#AAAAAA",
-        "text_color": "#000000"
+        "color": "#3C91DC",
+        "text_color": "#FFFFFF"
       },
       "state": "active",
       "service_from": "2027-01-04",
-      "service_note": "Fusion des lignes 5154 et 9111 dans la nouvelle ligne Express 7813 (Saint-Quentin-en-Yvelines - Montigny ↔ Aéroport d'Orly) le 4 janvier 2027 : ville des Clayes-sous-Bois, « Mobilités : du nouveau pour vos trajets dans les transports en commun », 2 décembre 2026 (https://www.lesclayessousbois.fr/news/mobilite/mobilites--du-nouveau-pour-vos-trajets-dans-les-transports-en-commun), et Saint-Quentin-en-Yvelines (https://saint-quentin-en-yvelines.fr/les-travaux-de-la-ligne-18-entament-une-phase-spectaculaire/), relevés le 5 décembre 2026. Référentiel des lignes d'IDFM le 5 décembre 2026 : 7813 = C02893, « prochainement active », Francilité Express Ouest, couleur provisoire aaaaaa ; fiches horaires de la 5154 et de la 9111 « valables du 01 septembre 2026 au 03 janvier 2027 ». Nom, réseau et couleur relevés dans le référentiel, la ligne n'étant pas encore au GTFS : couleur provisoire, à aligner sur le GTFS à sa publication (route_renamed ne compare que le numéro).",
+      "service_note": "Fusion des lignes 5154 et 9111 dans la nouvelle ligne Express 7813 (Saint-Quentin-en-Yvelines - Montigny ↔ Aéroport d'Orly) le 4 janvier 2027 : ville des Clayes-sous-Bois, « Mobilités : du nouveau pour vos trajets dans les transports en commun », 2 décembre 2026 (https://www.lesclayessousbois.fr/news/mobilite/mobilites--du-nouveau-pour-vos-trajets-dans-les-transports-en-commun), et Saint-Quentin-en-Yvelines (https://saint-quentin-en-yvelines.fr/les-travaux-de-la-ligne-18-entament-une-phase-spectaculaire/), relevés le 5 décembre 2026. Référentiel des lignes d'IDFM le 5 décembre 2026 : 7813 = C02893, « prochainement active », Francilité Express Ouest, couleur provisoire aaaaaa ; fiches horaires de la 5154 et de la 9111 « valables du 01 septembre 2026 au 03 janvier 2027 ». Nom, réseau et couleur relevés dans le référentiel, la ligne n'étant pas encore au GTFS ; couleur définitive publiée par le référentiel le 24 décembre 2026 (relevé par le diagnostic du dépôt public) : 3c91dc, texte ffffff, celle de la 9509 ; toujours absente du GTFS et sans plan ni fiche horaire chez IDFM ce jour-là. À aligner sur le GTFS à sa publication (route_renamed ne compare que le numéro).",
       "future": null,
       "v1": null
     },

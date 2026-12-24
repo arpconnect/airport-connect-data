@@ -49,7 +49,7 @@ def eta() -> None:
 
 
 def eta_v2() -> None:
-    """R-55 corrigée (D-16 révisée) : cas cibles de la v2, et théorique identique à la v1 sur tous les cas de la v1."""
+    """R-55 corrigée (D-16 révisée, minute entamée) : cas cibles de la v2, et théorique affiché ou retiré comme en v1."""
     import v2_eta
     doc = json.loads((ROOT / "tests" / "rules-v2" / "eta_display.json").read_text(encoding="utf-8"))
     for c in doc["cases"]:
@@ -59,8 +59,9 @@ def eta_v2() -> None:
         i = c["input"]
         if i["ms_until"] is None or i["realtime"]:
             continue
-        exp = c["expected"] if c["expected"]["kind"] != "hidden" else {"kind": "hidden"}
-        check("rules-v2/eta_display.json (théorique = v1)", c["id"], v2_eta.eta_display(i["ms_until"], False), exp)
+        # Minutes pleines restantes depuis le 24 décembre 2026 : seule la visibilité reste celle de la v1.
+        got = v2_eta.eta_display(i["ms_until"], False)["kind"] == "hidden"
+        check("rules-v2/eta_display.json (théorique affiché comme en v1)", c["id"], got, c["expected"]["kind"] == "hidden")
 
 
 def _expand(pattern: dict) -> list:
@@ -600,7 +601,10 @@ def app_tickets() -> None:
     doc = json.loads((ROOT / "app/src/main/assets/tickets/fares.json").read_text(encoding="utf-8"))
     check("app (titres)", "schéma", doc["schema"], "airport-connect/fares@1")
     check("app (titres)", "dates ISO", _iso_required(doc["valid_from"]) and _iso_required(doc["checked_on"]), True)
-    check("app (titres)", "relevé postérieur à l'entrée en vigueur", doc["checked_on"] >= doc["valid_from"], True)
+    # Une grille annoncée peut être affichée avant son entrée en vigueur (grille 2027, décision de Julien du 15 décembre
+    # 2026) : relevé au plus 31 jours avant.
+    check("app (titres)", "relevé au plus 31 jours avant l'entrée en vigueur",
+          (date.fromisoformat(doc["valid_from"]) - date.fromisoformat(doc["checked_on"])).days <= 31, True)
     check("app (titres)", "sources https", bool(doc["sources"]) and all(u.startswith("https://") for u in doc["sources"]), True)
     check("app (titres)", "lien « tous les tarifs » https", doc["more_url"].startswith("https://"), True)
     for key, variants in FARE_KEYS.items():
