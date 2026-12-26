@@ -1,11 +1,11 @@
 {
   "schema": "airport-connect/timetable-manifest@1",
   "db_schema_version": 5,
-  "version": "20261225-bc98e1a5f4a2",
-  "generated_at": "2026-12-26T10:14:19+00:00",
+  "version": "20261225-7740835e1c42",
+  "generated_at": "2026-12-26T19:28:43+00:00",
   "source": {
     "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
-    "sha256": "51509433a40435f308c1af01a181e0c720b4f50434c857e1a162f22171a1edf7"
+    "sha256": "d130a51b79f031bab35e7d941231e2fe02c316e20d6c73c3e04a21a41f1dea96"
   },
   "inputs": {
     "sha256": "dd7c0ac607de26ddbf25f243796b774f797e434d183f135ae5ff02dee07a4bc1"
@@ -17,13 +17,13 @@
     "first_service_date": "2026-12-23"
   },
   "file": {
-    "name": "timetable-20261225-bc98e1a5f4a2.sqlite.gz",
-    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261225-bc98e1a5f4a2/timetable-20261225-bc98e1a5f4a2.sqlite.gz",
+    "name": "timetable-20261225-7740835e1c42.sqlite.gz",
+    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261225-7740835e1c42/timetable-20261225-7740835e1c42.sqlite.gz",
     "encoding": "gzip",
-    "bytes_gzip": 5143080,
-    "sha256_gzip": "6b8325bddfdf43b347f79d2fc738a803efa70ca67d2caa9404f29df9ecdc6ca9",
-    "bytes": 13979648,
-    "sha256": "bc98e1a5f4a299ac89b30bf180103eaf8e7926050120e75006fbf6a19598c51e"
+    "bytes_gzip": 5238446,
+    "sha256_gzip": "f0bd7542da0297abb8233edf11ba2ae8e2facc84211cf05af6d098ae2f912972",
+    "bytes": 14327808,
+    "sha256": "7740835e1c422483cc5f7c7a2f9fed16a2fd98a417bf8665a3ce73bd5fad4019"
   },
   "counts": {
     "lines_active": 50,
@@ -33,9 +33,9 @@
     "places": 20,
     "services": 206,
     "patterns": 798,
-    "trips": 36920,
-    "stop_times": 856847,
-    "duplicate_trips_removed": 129,
+    "trips": 37690,
+    "stop_times": 877522,
+    "duplicate_trips_removed": 130,
     "adjustments_published": 0,
     "transfers": 5222,
     "trips_per_line": {
@@ -84,8 +84,8 @@
       "CDGVAL": 572,
       "METRO_14": 4815,
       "ORLYVAL": 433,
-      "RER_B": 4084,
-      "RER_C": 3403,
+      "RER_B": 4521,
+      "RER_C": 3736,
       "T11": 1242,
       "T7": 767,
       "T9": 1366
@@ -188,8 +188,8 @@
         "CDGVAL": 572,
         "METRO_14": 713,
         "ORLYVAL": 282,
-        "RER_B": 345,
-        "RER_C": 408,
+        "RER_B": 361,
+        "RER_C": 406,
         "T11": 211,
         "T7": 214,
         "T9": 319
