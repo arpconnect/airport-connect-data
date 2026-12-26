@@ -4,9 +4,10 @@ Teste la surveillance des dates d'ouverture des pages « Avant-première » (spe
 tools/pipeline/watch_upcoming.py), sans réseau :
 
 1. lecture du texte d'une page (balises, scripts, entités, espaces insécables, casse) ;
-2. sur data/upcoming.json réel : la page CDG Express telle que relevée le 6 décembre 2026 (« The CDG Express line is
-   due to open on 28 March 2027 ») ne lève rien ; la même page sans la date lève une alerte ; une page injoignable
-   n'en lève pas ;
+2. sur les pages du 6 décembre 2026 (tests/upcoming/pages-2026-12-06.json ; la page du CDG Express a été retirée de
+   data/upcoming.json le 26 décembre 2026) : la page du CDG Express telle que relevée ce jour-là (« The CDG Express line
+   is due to open on 28 March 2027 ») ne lève rien ; la même page sans la date lève une alerte ; une page injoignable
+   n'en lève pas ; les surveillances de data/upcoming.json sont bien formées ;
 3. face à une API GitHub simulée : une issue par date disparue, pas de doublon, refermeture quand la date revient ou
    que la ligne n'est plus surveillée, jamais quand la page est injoignable ni pour les clés des autres alertes.
 
@@ -43,14 +44,18 @@ check("texte : balises, script, style, entités et espaces",
                    "<b>28</b>  March 2027</p></html>"),
       "due to open on 28 march 2027")
 
-# 2. Données réelles
-doc = json.loads((ROOT / "data" / "upcoming.json").read_text(encoding="utf-8"))
+# 2. Données : pages du 6 décembre 2026, puis surveillances du dépôt
+doc = json.loads((ROOT / "tests" / "upcoming" / "pages-2026-12-06.json").read_text(encoding="utf-8"))
 watched = [p["line"] for p in doc["pages"] if p.get("watch")]
-check("données : CDG Express est surveillé", "CDG_EXPRESS" in watched, True)
-for p in doc["pages"]:
+check("pages du 6 décembre : CDG Express est surveillé", "CDG_EXPRESS" in watched, True)
+repo_doc = json.loads((ROOT / "data" / "upcoming.json").read_text(encoding="utf-8"))
+check("dépôt : la page du CDG Express est retirée (26 décembre 2026)",
+      [p["line"] for p in repo_doc["pages"] if p["line"] == "CDG_EXPRESS"], [])
+for p in doc["pages"] + repo_doc["pages"]:
     for w in p.get("watch") or []:
         check(f"{p['line']} : adresse https", w["url"].startswith("https://"), True)
         check(f"{p['line']} : au moins un texte attendu", bool(w["expect_any"]), True)
+check("dépôt : aucune page surveillée, aucune alerte", wu.alerts(wu.check(repo_doc, lambda u: ""), repo_doc), [])
 
 PAGE_OK = ("<html><body><h1>Departures and timetables</h1><p>The CDG Express line is due to open on "
            "28 March 2027</p></body></html>")

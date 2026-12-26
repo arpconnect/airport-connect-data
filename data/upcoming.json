@@ -3,65 +3,6 @@
  "description": "Pages « Avant-première » des lignes à venir (spec R-135, 6 décembre 2026, maquettes validées par Julien le 2 décembre 2026) : publiées avec la base d'horaires (clé « upcoming » de la table meta, sans changement de schéma), elles se corrigent sans nouvelle version de l'application. Une page par ligne à venir du référentiel (« line ») ; sans page, la carte « À venir » ne s'ouvre pas. Textes en français et en anglais. « opening.date » : AAAA-MM-JJ (jour fixé par l'exploitant : cadre plein, le compte à rebours à la place de la date) ou AAAA (année : cadre en pointillé) ; « provisional » : date prévisionnelle, marquée d'un astérisque qui renvoie à la précision « note ». Étapes : « done » (fait), « next » (à venir ; la première est la prochaine étape), « opening » (ouverture au jour fixé), avec leur date (« when ») et, au besoin, une précision (« detail »). Gares : « section » « first » (premier tronçon, tracé plein) ou « later » (prolongement, tracé pointillé) ; « lines » : lignes du référentiel (pastille à leurs couleurs) ; « others » : lignes hors de l'application, dessinées au contour. Comparatif « change » : aujourd'hui, puis à l'ouverture. « watch » : pages de l'exploitant où la date doit figurer, relues chaque jour (tools/pipeline/watch_upcoming.py) ; une date absente ouvre une alerte.",
  "pages": [
   {
-   "line": "CDG_EXPRESS",
-   "accent": null,
-   "title": {"fr": "Gare de l'Est ↔ Aéroport CDG 2 - Terminal 2", "en": "Gare de l'Est ↔ Aéroport CDG 2 - Terminal 2"},
-   "subtitle": {"fr": "Navette · Exploitant désigné : Hello Paris", "en": "Shuttle · Designated operator: Hello Paris"},
-   "opening": {
-    "date": "2027-03-28",
-    "heading": {"fr": "Ouverture", "en": "Opening"},
-    "note": null
-   },
-   "milestones": [
-    {"state": "done", "when": {"fr": "Mars 2026", "en": "March 2026"}, "what": {"fr": "Certificat de sécurité obtenu", "en": "Safety certificate obtained"}},
-    {"state": "done", "when": {"fr": "25 mai 2026", "en": "25 May 2026"}, "what": {"fr": "Fin des travaux d'infrastructure", "en": "Infrastructure works completed"}},
-    {"state": "done", "when": {"fr": "16 novembre 2026", "en": "16 November 2026"}, "what": {"fr": "Dernière des 13 rames livrée", "en": "Last of the 13 trains delivered"}},
-    {"state": "next", "when": {"fr": "Janvier 2027", "en": "January 2027"}, "what": {"fr": "Marches à blanc, sans voyageurs", "en": "Trial runs without passengers"}},
-    {"state": "opening", "when": {"fr": "28 mars 2027", "en": "28 March 2027"}, "what": {"fr": "Ouverture au public", "en": "Opening to the public"}}
-   ],
-   "stations": [
-    {"name": "Gare de l'Est", "detail": {"fr": "Paris 10e", "en": "Paris 10th"}, "section": "first", "major": true,
-     "lines": [],
-     "others": [{"label": {"fr": "4", "en": "4"}, "shape": "round"}, {"label": {"fr": "5", "en": "5"}, "shape": "round"},
-                {"label": {"fr": "7", "en": "7"}, "shape": "round"}, {"label": {"fr": "P", "en": "P"}, "shape": "square"}],
-     "run_after": {"fr": "20 min sans arrêt", "en": "20 min non-stop"}},
-    {"name": "Aéroport CDG 2 - Terminal 2", "detail": {"fr": "CDG · Terminaux 3 à 7", "en": "CDG · Terminals 3 to 7"}, "section": "first", "major": true,
-     "lines": ["RER_B", "CDGVAL"],
-     "others": [{"label": {"fr": "TGV", "en": "TGV"}, "shape": "rect"}]}
-   ],
-   "facts": [
-    {"label": {"fr": "Fréquence", "en": "Frequency"}, "value": {"fr": "Toutes les 15 min, 7/7", "en": "Every 15 min, 7/7"}},
-    {"label": {"fr": "Amplitude", "en": "Service hours"}, "value": {"fr": "05:00 – 00:10", "en": "05:00 – 00:10"}}
-   ],
-   "legend": [],
-   "change": {
-    "notice": null,
-    "intro": {"fr": "De Paris au Terminal 2, aujourd'hui et à partir du 28 mars 2027.", "en": "From Paris to Terminal 2, today and from 28 March 2027."},
-    "today": {
-     "eyebrow": {"fr": "AUJOURD'HUI", "en": "TODAY"}, "chain": ["RER_B"],
-     "caption": {"fr": "depuis Gare du Nord", "en": "from Gare du Nord"},
-     "time": {"fr": "34 min", "en": "34 min"}, "time_note": {"fr": "avec arrêts", "en": "with stops"},
-     "price": {"fr": "14 €", "en": "€14"}, "price_note": {"fr": "ticket Paris Région ↔ Aéroports", "en": "Paris Region ↔ Airports ticket"}
-    },
-    "future": {
-     "eyebrow": {"fr": "DÈS LE 28 MARS", "en": "FROM 28 MARCH"}, "chain": ["CDG_EXPRESS"],
-     "caption": {"fr": "depuis Gare de l'Est", "en": "from Gare de l'Est"},
-     "time": {"fr": "20 min", "en": "20 min"}, "time_note": {"fr": "sans arrêt", "en": "non-stop"},
-     "price": {"fr": "25 €", "en": "€25"}, "price_note": {"fr": "16,50 € avec un forfait Navigo mois ou annuel", "en": "€16.50 with a monthly or annual Navigo pass"}
-    },
-    "footnote": {"fr": "Tarif du RER B en vigueur au 1er janvier 2026 ; tarifs du CDG Express annoncés par l'exploitant.", "en": "RER B fare in force on 1 January 2026; CDG Express fares announced by the operator."}
-   },
-   "sources": [
-    {"title": {"fr": "CDG Express : horaires et tarifs", "en": "CDG Express: timetables and fares"}, "url": "https://cdgexpress.com/en/timetables-and-prices/departures-and-timetables"},
-    {"title": {"fr": "Air Journal : 13e et dernière rame livrée, marches à blanc dès janvier 2027", "en": "Air Journal: 13th and last train delivered, trial runs from January 2027"}, "url": "https://www.air-journal.fr/?p=278917"},
-    {"title": {"fr": "Euronews, 28 avril 2026 : ouverture le 28 mars 2027, RER B en 34 min", "en": "Euronews, 28 April 2026: opening on 28 March 2027, RER B in 34 min"}, "url": "https://www.euronews.com/travel/2026/04/28/paris-new-airport-express-train-has-a-launch-date-heres-what-you-need-to-know"}
-   ],
-   "checked_on": "2026-12-06",
-   "watch": [
-    {"url": "https://cdgexpress.com/en/timetables-and-prices/departures-and-timetables", "expect_any": ["28 March 2027", "March 28, 2027", "28/03/2027", "28 mars 2027"]}
-   ]
-  },
-  {
    "line": "METRO_18",
    "accent": "#00A092",
    "title": {"fr": "Massy - Palaiseau ↔ Christ de Saclay", "en": "Massy - Palaiseau ↔ Christ de Saclay"},
