@@ -695,8 +695,10 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
             "services": len(svc_id), "patterns": len(patterns), "trips": len(trip_rows), "stop_times": len(st_rows),
             "duplicate_trips_removed": duplicates, "adjustments_published": published, "transfers": len(transfers),
             "trips_per_line": dict(sorted(trips_per_line.items())),
-            # Trajets du jour le plus chargé de chaque ligne : la mesure du garde-fou (compare_previous).
+            # Trajets du jour le plus chargé de chaque ligne (information) et du troisième jour le plus chargé, mesure du
+            # garde-fou (compare_previous, 28 décembre 2026) : un jour aberrant isolé ne la fausse pas.
             "peak_day_trips_per_line": {code: max(days.values()) for code, days in sorted(trips_per_day.items())},
+            "busy_day_trips_per_line": {code: busy_day(days) for code, days in sorted(trips_per_day.items())},
             # Trajets de chaque ligne, jour par jour, sur les premiers jours de la base : la base suivante s'y compare (R-171).
             "trips_by_day": {d.isoformat(): {code: days[d] for code, days in sorted(trips_per_day.items()) if days.get(d)}
                              for d in stored},
@@ -841,24 +843,34 @@ def dated_lines(lines_doc: dict, zip_path: Path, today: date, report: Report) ->
     return doc
 
 
-def compare_previous(prev_manifest: dict, counts: dict, report: Report, active: set, today: date | None = None) -> None:
-    """Une ligne active dont le jour le plus chargé perd plus de la moitié de ses trajets bloque la publication ; une
-    ligne retirée du référentiel (décision produit, par exemple D-3) est seulement signalée.
+def busy_day(days: dict) -> int:
+    """Trajets du troisième jour le plus chargé d'une ligne (du plus chargé s'il y a moins de trois jours)."""
+    ranked = sorted(days.values(), reverse=True)
+    return ranked[min(2, len(ranked) - 1)] if ranked else 0
 
-    La mesure est le nombre de trajets du jour le plus chargé (`peak_day_trips_per_line`), pas le nombre de trajets de
-    la base : celui-ci chute de moitié sans que le service change quand une période d'horaires (vacances, ancienne
-    grille) sort de la fenêtre publiée. Ce faux positif a bloqué la publication du 3 au 10 novembre 2026 (250, 7708,
-    puis 133, 143 et 249, toutes à service constant). Un manifeste antérieur à cette mesure n'est pas comparé."""
+
+def compare_previous(prev_manifest: dict, counts: dict, report: Report, active: set, today: date | None = None) -> None:
+    """Une ligne active dont un jour chargé perd plus de la moitié de ses trajets bloque la publication ; une ligne
+    retirée du référentiel (décision produit, par exemple D-3) est seulement signalée.
+
+    La mesure est le nombre de trajets du troisième jour le plus chargé (`busy_day_trips_per_line`, depuis le
+    28 décembre 2026), pas le nombre de trajets de la base : celui-ci chute de moitié sans que le service change quand
+    une période d'horaires (vacances, ancienne grille) sort de la fenêtre publiée. Ce faux positif a bloqué la
+    publication du 3 au 10 novembre 2026 (250, 7708, puis 133, 143 et 249, toutes à service constant). Jusqu'au
+    28 décembre 2026, la mesure était le jour le plus chargé (`peak_day_trips_per_line`) : la correction par IDFM d'un
+    jour aberrant l'a prise pour une perte (133 et 152, réseau Ourcq : les trajets du 1er janvier 2027 publiés en
+    double le 2 janvier, 791 et 521 trajets ce jour-là contre 305 et 215 un jour ordinaire ; publication bloquée le
+    28 décembre 2026). Un manifeste antérieur à la mesure en vigueur n'est pas comparé."""
     prev_counts = prev_manifest.get("counts", {})
     for code, before in prev_counts.get("trips_per_line", {}).items():
         if code not in active:
             report.warn("line_retired", {"line": code, "before": before})
-    for code, before in prev_counts.get("peak_day_trips_per_line", {}).items():
+    for code, before in prev_counts.get("busy_day_trips_per_line", {}).items():
         if code not in active:
             continue
-        now = counts["peak_day_trips_per_line"].get(code, 0)
+        now = counts["busy_day_trips_per_line"].get(code, 0)
         if before and (before - now) / before > MAX_TRIP_LOSS_RATIO:
-            report.error("line_trip_drop", {"line": code, "peak_day_before": before, "peak_day_now": now})
+            report.error("line_trip_drop", {"line": code, "busy_day_before": before, "busy_day_now": now})
     # R-171 (2 décembre 2026) : une ligne qui n'a plus aucun trajet aujourd'hui ou demain, alors que la base en ligne en
     # a, bloque la publication : l'application garde la base en ligne au lieu d'afficher « Horaires indisponibles ».
     # Le blocage cesse de lui-même quand le GTFS est corrigé ou que le jour est passé. Sans relevé jour par jour dans le
