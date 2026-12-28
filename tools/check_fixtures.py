@@ -390,7 +390,7 @@ def design_tokens(lines: dict) -> None:
     check("design/icons", "jeu de pictogrammes complet", icons, sorted([
         "aeroport", "alerte", "bus", "changer", "departs", "direction", "favori", "fermer", "incomplet", "info",
         "lignes", "marche", "metro", "navette", "non-desservi", "nuit", "plan", "position", "prevu", "retour",
-        "reglages", "temps-reel", "titre", "trafic", "train", "tram"]))
+        "reglages", "suspens", "temps-reel", "titre", "trafic", "train", "tram"]))
 
 
 def _iso_required(v) -> bool:

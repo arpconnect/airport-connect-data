@@ -167,6 +167,19 @@ check("ligne datée publiée : alerte refermée",
       la.resolve([], [{"built": True, "errors": [], "warnings": []}], la.GitHub("o/r", "jeton", opener=api9)),
       ["line_not_yet_published:BUS_7813"])
 
+# 5 quater. Succession en suspens (28 décembre 2026) : alerte dès le jour du relais, refermée d'elle-même
+suspended = {"built": True, "errors": [], "warnings": [{"code": "line_succession_suspended", "detail": {
+    "line": "BUS_5154", "successor": "BUS_7813", "successor_route_id": "IDFM:C02893", "from": "2027-01-04", "kept": True}}]}
+got10 = la.alerts([suspended])
+check("succession en suspens : une alerte, titre",
+      [(a["key"], a["title"]) for a in got10],
+      [("line_succession_suspended:BUS_5154", "Lignes BUS_5154 et BUS_7813 en suspens : BUS_7813 pas encore publiée par IDFM")])
+check("succession en suspens : publication non bloquée annoncée", "La publication des horaires continue" in got10[0]["body"], True)
+api10 = FakeApi([f"x\n\n{la.KEY_PREFIX}line_succession_suspended:BUS_5154 -->"])
+check("succession en suspens : refermée quand la remplaçante est publiée",
+      la.resolve([], [{"built": True, "errors": [], "warnings": []}], la.GitHub("o/r", "jeton", opener=api10)),
+      ["line_succession_suspended:BUS_5154"])
+
 # 5. Panne de la chaîne : une issue au premier échec, refermée au premier succès
 api = FakeApi([])
 gh = la.GitHub("o/r", "jeton", opener=api)

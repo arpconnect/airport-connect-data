@@ -605,6 +605,12 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
                if l["state"] == "active" and today and line_dates.not_started(l, today)}
     if opening:
         cur.execute("INSERT INTO meta VALUES (?,?)", ("line_service_from", json.dumps(opening, sort_keys=True)))
+    # Successions (28 décembre 2026, R-14) : l'application met les deux lignes en suspens, grisées, quand le jour du relais
+    # est venu et que la base ne donne pas la remplaçante en service. Clé « line_successions » de meta, sans changer le
+    # schéma ; publiée tant que la ligne remplacée figure au référentiel.
+    succession = line_dates.successions(lines_doc)
+    if succession:
+        cur.execute("INSERT INTO meta VALUES (?,?)", ("line_successions", json.dumps(succession, sort_keys=True, ensure_ascii=False)))
     # Site de l'exploitant d'une ligne sans info trafic dans l'application (Beauvais, D-3 révisée le 8 décembre 2026) :
     # message fixe de la fiche ligne. Clé « line_external_info » de meta (objet code → {site, url}), sans changer le
     # schéma ; une entrée mal formée bloque la publication.
@@ -649,7 +655,11 @@ def build_db(db_path: Path, zip_path: Path, lines_doc, places_doc, adjustments_d
 
     for l in lines_doc["lines"]:
         if l["state"] == "active" and trips_per_line.get(l["id"], 0) == 0:
-            report.error("line_without_trips", l["id"])
+            # Ligne remplacée en suspens (28 décembre 2026) : sans trajet, elle reste affichée en suspens, sans bloquer.
+            if l.get("succession_suspended"):
+                report.warn("line_without_trips_suspended", l["id"])
+            else:
+                report.error("line_without_trips", l["id"])
     # D-5 : une ligne dont le dernier trajet précède de 7 jours ou plus le dernier trajet publié par son transporteur
     # annonce sa fin de service (suppression, ou remplacement par une autre ligne). Les transporteurs ne publient pas
     # tous aussi loin : la comparaison se fait donc avec les autres lignes du même transporteur, pas avec la fin du GTFS.
@@ -811,8 +821,16 @@ def apply_adjustments(cur, adjustments: list, line_id: dict, area_id: dict, poin
 def dated_lines(lines_doc: dict, zip_path: Path, today: date, report: Report) -> dict:
     """Référentiel vu au jour du traitement (R-14, lignes datées, tools/pipeline/line_dates.py) : une ligne passée son
     dernier jour annoncé n'est plus suivie ; une ligne avant son premier jour l'est dès qu'IDFM la publie avec au moins
-    un trajet, et attend sinon sans bloquer la publication (`line_not_yet_published`)."""
+    un trajet, et attend sinon sans bloquer la publication (`line_not_yet_published`). Le jour du relais d'une
+    succession, une remplaçante pas encore publiée met les deux lignes en suspens (`line_succession_suspended`)."""
+    # Routes dont la présence compte : lignes avant leur premier jour, et les deux lignes de chaque succession (suspension
+    # quand la remplaçante manque le jour du relais, 28 décembre 2026).
+    by_id = {l["id"]: l for l in lines_doc["lines"]}
     waiting = {l["idfm_route_id"] for l in lines_doc["lines"] if l["state"] == "active" and line_dates.not_started(l, today)}
+    for l in lines_doc["lines"]:
+        succ = by_id.get(l.get("successor") or "")
+        if succ is not None:
+            waiting |= {l["idfm_route_id"], succ["idfm_route_id"]}
     published = set()
     if waiting:
         with zipfile.ZipFile(zip_path) as z:
@@ -914,7 +932,8 @@ def main() -> int:
                 report.warn("feed_short_validity", {"remaining_days": remaining})
             if args.previous_manifest and args.previous_manifest.exists():
                 compare_previous(json.loads(args.previous_manifest.read_text(encoding="utf-8")), result["counts"], report,
-                                 {l["id"] for l in lines_doc["lines"] if l["state"] == "active"}, today)
+                                 {l["id"] for l in lines_doc["lines"]
+                                  if l["state"] == "active" and not l.get("succession_suspended")}, today)
 
             raw = db_path.read_bytes()
             db_sha = hashlib.sha256(raw).hexdigest()

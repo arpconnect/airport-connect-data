@@ -150,6 +150,12 @@
       "bg": "ink",
       "min": 4.5,
       "use": "puce de profil choisie : texte et anneau de focus sur encre pleine"
+    },
+    {
+      "fg": "surface",
+      "bg": "ink-muted",
+      "min": 4.5,
+      "use": "pastille d'une ligne en suspens (28 décembre 2026)"
     }
   ],
   "line_badges": {

@@ -8,12 +8,17 @@ prennent en compte d'eux-mêmes à la date du traitement : aucune intervention l
   par IDFM (`line_not_yet_published`, simple avertissement) et n'entre ni dans la base ni dans le catalogue des plans.
   Publiée avant son premier jour, elle entre dans la base avec ses horaires à venir.
 - Après son dernier jour, une ligne ne fait plus partie des lignes suivies, qu'IDFM la publie encore ou non.
+- Succession en suspens (28 décembre 2026, demande de Julien) : une ligne remplacée (`successor`) dont la remplaçante
+  n'est toujours pas publiée par IDFM le jour où elle doit prendre le relais reste suivie (`succession_suspended`), et
+  la remplaçante attend sans bloquer la publication (`line_succession_suspended`, alerte) : l'application montre alors
+  les deux lignes « en suspens », grisées, sans horaires (clé `line_successions` de `meta`). Tout reprend de soi-même
+  dès que la remplaçante est publiée : la ligne remplacée n'est plus suivie, la remplaçante entre dans la base.
 """
 
 from __future__ import annotations
 
 import copy
-from datetime import date
+from datetime import date, timedelta
 
 OUT_OF_SERVICE = ("ended", "pending")   # états donnés par lines_on aux lignes datées hors service ce jour
 
@@ -43,6 +48,37 @@ def not_started(line: dict, today: date) -> bool:
     return start is not None and today < start
 
 
+def succession_start(line: dict, by_id: dict) -> date | None:
+    """Jour où la remplaçante de [line] doit prendre le relais : son premier jour annoncé, sinon le lendemain du dernier
+    jour de [line] ; None sans remplaçante connue."""
+    succ = by_id.get(line.get("successor") or "")
+    if succ is None:
+        return None
+    until = service_until(line)
+    return service_from(succ) or (until + timedelta(days=1) if until else None)
+
+
+def successions(lines_doc: dict) -> dict:
+    """Clé `line_successions` de `meta` (28 décembre 2026) : pour chaque ligne remplacée, sa remplaçante, le jour du
+    relais, les secteurs, les numéros affichés et les lignes Navitia des deux lignes. L'application en déduit la
+    suspension des deux lignes quand le jour du relais est venu et que la base ne donne pas la remplaçante en service."""
+    by_id = {l["id"]: l for l in lines_doc["lines"]}
+    out = {}
+    for l in lines_doc["lines"]:
+        succ = by_id.get(l.get("successor") or "")
+        start = succession_start(l, by_id)
+        if succ is None or start is None:
+            continue
+        pair = (l, succ)
+        out[l["id"]] = {
+            "successor": succ["id"], "from": start.isoformat(),
+            "sectors": sorted({s for x in pair for s in x.get("sectors", [])}),
+            "labels": {x["id"]: (x.get("gtfs") or {}).get("short_name") or x["id"] for x in pair},
+            "navitia": [x["navitia_line_id"] for x in pair if x.get("navitia_line_id")],
+        }
+    return out
+
+
 def lines_on(lines_doc: dict, today: date, published: set | None = None) -> tuple[dict, list]:
     """Copie du référentiel vue au jour [today] : une ligne en service dont le dernier jour est passé, ou dont le
     premier jour n'est pas arrivé et qu'IDFM ne publie pas encore (code C absent de [published], ou sans trajet),
@@ -51,8 +87,31 @@ def lines_on(lines_doc: dict, today: date, published: set | None = None) -> tupl
     Rend la copie et les avertissements à émettre."""
     doc = copy.deepcopy(lines_doc)
     warnings = []
+    by_id = {l["id"]: l for l in doc["lines"]}
+    # Succession en suspens : le jour du relais est venu, la remplaçante n'est pas publiée (published connu seulement).
+    suspended = {}
+    if published is not None:
+        for l in doc["lines"]:
+            succ = by_id.get(l.get("successor") or "")
+            start = succession_start(l, by_id)
+            if (l["state"] == "active" and succ is not None and succ["state"] == "active" and start is not None
+                    and today >= start and succ["idfm_route_id"] not in published):
+                suspended[l["id"]] = succ["id"]
     for l in doc["lines"]:
         if l["state"] != "active":
+            continue
+        if l["id"] in suspended:
+            succ = by_id[suspended[l["id"]]]
+            # Gardée tant que sa remplaçante manque ; si IDFM ne la publie plus non plus, elle attend comme elle.
+            l["succession_suspended"] = True
+            if l["idfm_route_id"] not in published:
+                l["state"] = "pending"
+            warnings.append(("line_succession_suspended", {
+                "line": l["id"], "successor": succ["id"], "successor_route_id": succ["idfm_route_id"],
+                "from": succession_start(l, by_id).isoformat(), "kept": l["state"] == "active"}))
+            continue
+        if l["id"] in suspended.values():
+            l["state"] = "pending"
             continue
         if ended(l, today):
             l["state"] = "ended"

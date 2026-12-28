@@ -18,10 +18,14 @@ Motifs lus dans les rapports des traitements quotidiens :
   - `line_day_missing` (erreur) : la ligne n'a plus aucun trajet aujourd'hui ou demain, alors que la base en ligne en a ;
   - `line_days_missing` : la ligne n'a aucun trajet certains jours où elle roule d'ordinaire ;
   - `line_not_yet_published`, à 3 jours ou moins de son premier jour : une ligne datée (`service_from`, R-14) n'est
-    toujours pas dans le GTFS ; le jour venu, son absence bloquera la publication (`route_missing`) ;
+    toujours pas dans le GTFS ; le jour venu, sauf succession (ci-dessous), son absence bloquera la publication
+    (`route_missing`) ;
+  - `line_succession_suspended` : le jour du relais, la remplaçante d'une ligne (`successor`) n'est toujours pas dans le
+    GTFS ; les deux lignes sont en suspens dans l'application, sans bloquer la publication ;
 - catalogue des plans (`fetch_plans.py`) : `line_name_differs`, le référentiel IDFM nomme la ligne autrement.
 
-Les alertes `line_service_ends`, `line_day_missing`, `line_days_missing` et `line_not_yet_published` se referment d'elles-mêmes, avec un
+Les alertes `line_service_ends`, `line_day_missing`, `line_days_missing`, `line_not_yet_published` et
+`line_succession_suspended` se referment d'elles-mêmes, avec un
 commentaire, dès qu'une base construite jusqu'au bout ne les signale plus (horaires publiés, GTFS corrigé ou jour
 passé) ; les autres motifs demandent une décision et restent ouverts jusqu'à ce qu'une personne les ferme.
 
@@ -136,9 +140,22 @@ def alerts(reports: list) -> list:
                     f"Ligne {line} : pas encore publiée par IDFM, mise en service le {d.get('service_from')}",
                     f"La ligne {line} (`{d.get('route_id')}`) doit être mise en service le {d.get('service_from')} "
                     f"(`service_from` de `data/lines.json`, R-14), mais le GTFS du jour n'en contient aucun trajet. "
-                    "Le jour venu, son absence bloquera la publication (`route_missing`). Vérifier l'annonce d'IDFM : "
+                    "Le jour venu, son absence bloquera la publication (`route_missing`), sauf pour la remplaçante "
+                    "d'une ligne (`successor`) : les deux lignes passeront alors en suspens dans l'application, sans "
+                    "bloquer la publication (`line_succession_suspended`). Vérifier l'annonce d'IDFM : "
                     "date décalée (corriger `service_from`, et `service_until` de la ligne remplacée), ou retard de "
                     "publication. L'alerte se referme d'elle-même dès que la ligne est publiée.")
+            elif w["code"] == "line_succession_suspended":
+                succ = d.get("successor")
+                add("line_succession_suspended", line,
+                    f"Lignes {line} et {succ} en suspens : {succ} pas encore publiée par IDFM",
+                    f"La ligne {succ} (`{d.get('successor_route_id')}`) devait remplacer la {line} à partir du "
+                    f"{d.get('from')} (R-14), mais le GTFS du jour n'en contient aucun trajet. Les deux lignes sont "
+                    "« en suspens » dans l'application : cartes, favoris, plans et info trafic grisés, fiches et "
+                    "itinéraires indisponibles, avec un message d'explication. La publication des horaires continue. "
+                    + ("" if d.get("kept") else f"IDFM ne publie plus la {line} non plus : elle n'est plus dans la base. ")
+                    + "L'alerte se referme d'elle-même dès que la remplaçante est publiée ; si la date a changé, corriger "
+                    "`service_from` de la remplaçante et `service_until` de la ligne remplacée.")
             elif w["code"] == "line_name_differs":
                 add("line_name_differs", line,
                     f"Ligne {line} : le référentiel IDFM la nomme « {d.get('idfm_referential')} »",
@@ -231,6 +248,8 @@ CLOSE_COMMENTS = {
                           "complété, ou jours passés). Alerte refermée automatiquement.",
     "line_not_yet_published:": "La ligne est désormais publiée par IDFM dans le GTFS (ou sa date a été revue) : la base "
                                "d'horaires du jour ne la signale plus. Alerte refermée automatiquement.",
+    "line_succession_suspended:": "La ligne remplaçante est désormais publiée par IDFM (ou les dates ont été revues) : les "
+                                   "deux lignes ne sont plus en suspens. Alerte refermée automatiquement.",
     "stop_name_override_stale:": "La correction de nom de cet arrêt a été retirée ou adaptée : la base d'horaires du jour "
                                  "ne la signale plus. Alerte refermée automatiquement.",
     "stop_name_override_missing:": "La correction de nom de cet arrêt a été retirée : la base d'horaires du jour ne la "

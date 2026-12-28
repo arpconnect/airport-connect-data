@@ -548,9 +548,40 @@ def main() -> int:
               ([e["code"] for e in rep_y.errors], [w["code"] for w in rep_y.warnings if w["code"].startswith("boarding")]), ([], []))
         rep, res, states = run_dated(swap_after, "swap-after", date(2026, 7, 10))
         check("après la bascule, X absente du GTFS : aucune erreur", [e["code"] for e in rep.errors], [])
+        # Succession en suspens (28 décembre 2026, demande de Julien) : le jour du relais, Y n'est pas publiée.
         rep, res, states = run_dated(swap_early, "swap-late", date(2026, 7, 10))
-        check("premier jour arrivé sans publication : la publication est bloquée",
-              [e["detail"] for e in rep.errors if e["code"] == "route_missing"], [{"line": "BUS_Y", "route_id": "RY"}])
+        check("relais sans publication de la remplaçante : publication non bloquée, X gardée, Y en attente",
+              ([e["code"] for e in rep.errors], states["BUS_X"], states["BUS_Y"]), ([], "active", "pending"))
+        check("relais sans publication : alerte de suspension datée",
+              [w["detail"] for w in rep.warnings if w["code"] == "line_succession_suspended"],
+              [{"line": "BUS_X", "successor": "BUS_Y", "successor_route_id": "RY", "from": "2026-07-10", "kept": True}])
+        con = sqlite3.connect(tmp / "swap-late.sqlite")
+        check("relais sans publication : succession publiée dans meta, X dans la base",
+              (json.loads(con.execute("SELECT value FROM meta WHERE key='line_successions'").fetchone()[0]),
+               sorted(r[0] for r in con.execute("SELECT code FROM line"))),
+              ({"BUS_X": {"successor": "BUS_Y", "from": "2026-07-10", "sectors": sorted({s for l in (lx, ly) for s in l["sectors"]}),
+                          "labels": {"BUS_X": lx["gtfs"]["short_name"], "BUS_Y": ly["gtfs"]["short_name"]},
+                          "navitia": [l["navitia_line_id"] for l in (lx, ly) if l.get("navitia_line_id")]}},
+               ["BUS_X", "BUS_Z"]))
+        con.close()
+        swap_stale = tmp / "swap-stale.zip"      # GTFS pas à jour : X publiée au-delà de son dernier jour, Y absente
+        make_gtfs(swap_stale, end="20260731", route_dates={"RX": ("20260701", "20260731")}, absent=("RY",))
+        rep, res, states = run_dated(swap_stale, "swap-stale", date(2026, 7, 10))
+        con = sqlite3.connect(tmp / "swap-stale.sqlite")
+        check("GTFS pas à jour : X gardée avec ses trajets, sans erreur ni alerte de trajets",
+              ([e["code"] for e in rep.errors], states["BUS_X"], res["counts"]["trips_per_line"].get("BUS_X", 0) > 0,
+               [w["code"] for w in rep.warnings if w["code"] == "line_without_trips_suspended"]), ([], "active", True, []))
+        con.close()
+        swap_none = tmp / "swap-none.zip"        # ni X ni Y publiées le jour du relais
+        make_gtfs(swap_none, end="20260731", absent=("RX", "RY"))
+        rep, res, states = run_dated(swap_none, "swap-none", date(2026, 7, 10))
+        check("ni X ni Y publiées : les deux en attente, sans erreur, alerte « X n'est plus dans la base »",
+              ([e["code"] for e in rep.errors], states["BUS_X"], states["BUS_Y"],
+               [w["detail"]["kept"] for w in rep.warnings if w["code"] == "line_succession_suspended"]),
+              ([], "pending", "pending", [False]))
+        rep = bt.Report()
+        bt.compare_previous({"counts": res["counts"]}, res["counts"], rep, {"BUS_Z"}, date(2026, 7, 10))
+        check("ligne en suspens hors du contrôle jour par jour", rep.errors, [])
         other = copy.deepcopy(dated)
         next(l for l in other["lines"] if l["id"] == "BUS_X")["service_until"] = "2026-07-08"
         rep, res, states = run_dated(swap_pub, "swap-mismatch", date(2026, 7, 3), other)
