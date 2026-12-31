@@ -1,11 +1,11 @@
 {
   "schema": "airport-connect/timetable-manifest@1",
   "db_schema_version": 5,
-  "version": "20261231-53a34da07ed3",
-  "generated_at": "2026-12-31T11:12:33+00:00",
+  "version": "20261231-bc6b77a8682f",
+  "generated_at": "2026-12-31T21:27:23+00:00",
   "source": {
     "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
-    "sha256": "7818c7fc3c475c32cd4a2cdf8b3b63c6d0c8b39bff6c38640295e8b1ea144d8c"
+    "sha256": "c2fdded8193627d40676947fa464b134b47037b0389f21421e13501d7cca1f07"
   },
   "inputs": {
     "sha256": "fb6ad9ad4f4414a8cf542e5faa7f0d18cd1d521af943250bd58b4476f753911d"
@@ -17,13 +17,13 @@
     "first_service_date": "2026-12-28"
   },
   "file": {
-    "name": "timetable-20261231-53a34da07ed3.sqlite.gz",
-    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261231-53a34da07ed3/timetable-20261231-53a34da07ed3.sqlite.gz",
+    "name": "timetable-20261231-bc6b77a8682f.sqlite.gz",
+    "url": "https://github.com/arpconnect/airport-connect-data/releases/download/timetable-20261231-bc6b77a8682f/timetable-20261231-bc6b77a8682f.sqlite.gz",
     "encoding": "gzip",
-    "bytes_gzip": 4345902,
-    "sha256_gzip": "7fd645fefa5bd72c322ad85e67c44452b5ed5e69714f746755eb373330021191",
-    "bytes": 11677696,
-    "sha256": "53a34da07ed30eb8e8643a5445c6e3d242ff8cade6a7d69517f460473fe74826"
+    "bytes_gzip": 4452079,
+    "sha256_gzip": "f739c1492faab2f3dfcfd257d46e7124352ee5f72e0ff9ad4d607c95e5575456",
+    "bytes": 12021760,
+    "sha256": "bc6b77a8682f806ef15c560938faa68098af5253bfba0da6e00c66654ec019d2"
   },
   "counts": {
     "lines_active": 50,
@@ -31,11 +31,11 @@
     "stop_areas": 801,
     "stop_points": 1696,
     "places": 20,
-    "services": 163,
-    "patterns": 738,
-    "trips": 31045,
-    "stop_times": 711066,
-    "duplicate_trips_removed": 2,
+    "services": 161,
+    "patterns": 735,
+    "trips": 32145,
+    "stop_times": 733107,
+    "duplicate_trips_removed": 18,
     "adjustments_published": 0,
     "transfers": 5198,
     "trips_per_line": {
@@ -84,8 +84,8 @@
       "CDGVAL": 572,
       "METRO_14": 4023,
       "ORLYVAL": 433,
-      "RER_B": 3412,
-      "RER_C": 2868,
+      "RER_B": 3875,
+      "RER_C": 3505,
       "T11": 776,
       "T7": 767,
       "T9": 1366
@@ -241,7 +241,7 @@
         "CDGVAL": 572,
         "METRO_14": 915,
         "ORLYVAL": 312,
-        "RER_B": 430,
+        "RER_B": 442,
         "RER_C": 342,
         "T11": 317,
         "T7": 262,
@@ -290,7 +290,7 @@
         "CDGVAL": 572,
         "METRO_14": 713,
         "ORLYVAL": 312,
-        "RER_B": 366,
+        "RER_B": 368,
         "RER_C": 421,
         "T11": 205,
         "T7": 150,
@@ -342,7 +342,7 @@
         "METRO_14": 713,
         "ORLYVAL": 282,
         "RER_B": 453,
-        "RER_C": 642,
+        "RER_C": 637,
         "T11": 255,
         "T7": 214,
         "T9": 319
