@@ -8,8 +8,10 @@ ses annonces, et que gagne-t-on à relire toutes les 15 s plutôt que toutes les
         --quai RER_B:IDFM:monomodalStopPlace:43231:IDFM:C01743 --minutes 30 [--out report.json] [--md report.md]
 
 Chaque quai (`LIGNE:QUAI:ROUTE`, QUAI et ROUTE au format de la base, « IDFM:… ») est lu toutes les `INTERVAL_S`
-secondes à travers le proxy, avec un paramètre `_nc` qui change à chaque lecture : la réponse partagée 25 s (R-84) est
-contournée et chaque lecture atteint PRIM (quota du service : 1 000 000 d'appels par jour). Passages retenus : ceux
+secondes à travers le proxy, en alternant trois écritures acceptées de la même demande (`query`) : chacune revient
+toutes les 30 s, après la fin de la réponse partagée 25 s (R-84), si bien que chaque lecture atteint PRIM (quota du
+service : 1 000 000 d'appels par jour). Une réponse identique à la précédente (même heure de réponse) n'est pas
+comptée. Passages retenus : ceux
 de la ligne au quai, mêmes garde-fous que l'application (`siri_survey.observations`).
 
 Mesures, par ligne, sur les seuls passages mesurés (classes R-159) annoncés dans les 20 min (`NEAR_S`), ceux qui
@@ -49,7 +51,8 @@ SCHEMA = "airport-connect/siri-freshness@1"
 INTERVAL_S = 10
 SPACING_S = 0.3
 NEAR_S = 20 * 60               # seuls comptent les passages annoncés dans les 20 min : ceux d'un suivi de course
-STRIDES = (1, 2, 3)              # une lecture sur 1, 2 ou 3 : relecture toutes les 10, 20 ou 30 s
+STRIDES = (1, 2, 3)
+VARIANTS = range(3)              # une lecture sur 1, 2 ou 3 : relecture toutes les 10, 20 ou 30 s
 
 
 def parse_quai(spec: str) -> dict:
@@ -61,18 +64,33 @@ def parse_quai(spec: str) -> dict:
     return {"line": line, "stop_point": sp, "route_id": "IDFM:" + route_code}
 
 
-def read_quai(proxy: str, sp: str, nonce: int, opener=urllib.request.urlopen):
-    """(statut HTTP, texte) d'une lecture non partagée ; (None, None) sur une erreur de réseau."""
-    query = urllib.parse.urlencode({"MonitoringRef": rt.monitoring_ref(sp), "_nc": str(nonce)})
-    req = urllib.request.Request(f"{proxy.rstrip('/')}/stop-monitoring?{query}",
+def query(sp: str, route_id: str, variant: int) -> str:
+    """Paramètres de la lecture n° [variant] d'un quai. PRIM refuse tout paramètre inconnu (« Trop de paramètres
+    renseignés », relevé du 1er janvier 2027) : pour ne pas recevoir la réponse partagée 25 s (R-84), dont la clé est
+    le chemin et les paramètres tels qu'écrits, on alterne trois écritures acceptées de la même demande (le filtre
+    `LineRef` de la ligne relevée, ou non, et l'ordre des paramètres). Lue toutes les 10 s, chaque écriture revient
+    toutes les 30 s, après la fin de son partage."""
+    mref = ("MonitoringRef", rt.monitoring_ref(sp))
+    lref = ("LineRef", f"STIF:Line::{route_id.split(':', 1)[1]}:")
+    pairs = ([mref], [mref, lref], [lref, mref])[variant % len(VARIANTS)]
+    return urllib.parse.urlencode(pairs)
+
+
+def read_quai(proxy: str, sp: str, route_id: str, variant: int, opener=urllib.request.urlopen):
+    """(statut HTTP, texte, provenance) d'une lecture ; provenance : « PRIM » si le proxy vient de lire PRIM, sinon
+    la valeur de `x-airportconnect-cache` (ou None). (None, None, None) sur une erreur de réseau."""
+    req = urllib.request.Request(f"{proxy.rstrip('/')}/stop-monitoring?{query(sp, route_id, variant)}",
                                  headers={"Accept": "application/json", "User-Agent": "AirportConnect-SiriFreshness/1"})
     try:
         with opener(req, timeout=ss.TIMEOUT_S) as resp:
-            return resp.status, resp.read().decode("utf-8", "replace")
+            origin = resp.headers.get("x-airportconnect-cache") if resp.headers is not None else None
+            if origin == "PRIM" and (resp.headers.get("cf-cache-status") or "").upper() == "HIT":
+                origin = "PARTAGE"
+            return resp.status, resp.read().decode("utf-8", "replace"), origin
     except urllib.error.HTTPError as e:
-        return e.code, ""
+        return e.code, "", None
     except (urllib.error.URLError, TimeoutError, OSError):
-        return None, None
+        return None, None, None
 
 
 def why(text: str) -> str:
@@ -91,7 +109,10 @@ def watch(quais: list, proxy: str, minutes: float, clock=time.time, sleep=time.s
     """Lectures de chaque quai : liste de [heure de la réponse, {course: [enregistrement, annonce]}] (passages mesurés)."""
     start = clock()
     reads = {q["stop_point"]: [] for q in quais}
-    requests = errors = 0
+    last_ref = {q["stop_point"]: None for q in quais}
+    requests = errors = repeats = 0
+    origins = {}
+    cycle_n = 0
     statuses, failure = {}, None
     limited = False
     while not limited and clock() - start < minutes * 60:
@@ -99,8 +120,9 @@ def watch(quais: list, proxy: str, minutes: float, clock=time.time, sleep=time.s
         for i, q in enumerate(quais):
             if i:
                 sleep(SPACING_S)
-            status, text = read_quai(proxy, q["stop_point"], int(clock() * 1000) * 10 + i, opener)
+            status, text, origin = read_quai(proxy, q["stop_point"], q["route_id"], cycle_n, opener)
             requests += 1
+            origins[str(origin)] = origins.get(str(origin), 0) + 1
             statuses[str(status)] = statuses.get(str(status), 0) + 1
             if status == 429:
                 limited = True
@@ -112,17 +134,22 @@ def watch(quais: list, proxy: str, minutes: float, clock=time.time, sleep=time.s
                     failure = {"status": status, "why": why(text) if status == 200 else None, "body": (text or "")[:300]}
                 continue
             reference, visits = parsed
+            if reference == last_ref[q["stop_point"]]:
+                repeats += 1             # même réponse que la lecture précédente (partagée) : rien de neuf à compter
+                continue
+            last_ref[q["stop_point"]] = reference
             seen = {}
             for v in visits:
                 if (v["journey"] and v["recorded"] is not None and v["expected"] is not None and v["class"] in ss.MEASURED
                         and -60 <= v["expected"] - reference <= NEAR_S):
                     seen[v["journey"]] = [v["recorded"], v["expected"]]
             reads[q["stop_point"]].append([reference, seen])
+        cycle_n += 1
         rest = INTERVAL_S - (clock() - cycle)
         if rest > 0 and not limited:
             sleep(rest)
     return {"started_at": int(start), "ended_at": int(clock()), "requests": requests, "errors": errors,
-            "statuses": statuses, "first_failure": failure, "rate_limited": limited, "reads": reads}
+            "repeats": repeats, "origins": origins, "statuses": statuses, "first_failure": failure, "rate_limited": limited, "reads": reads}
 
 
 def _stats(values: list) -> dict:
@@ -170,7 +197,8 @@ def analyse(reads: list) -> dict:
 
 def report(quais: list, run: dict) -> dict:
     return {"schema": SCHEMA, "interval_s": INTERVAL_S, "started_at": run["started_at"], "ended_at": run["ended_at"],
-            "requests": run["requests"], "errors": run["errors"], "statuses": run["statuses"],
+            "requests": run["requests"], "errors": run["errors"], "repeats": run["repeats"], "origins": run["origins"],
+            "statuses": run["statuses"],
             "first_failure": run["first_failure"], "rate_limited": run["rate_limited"],
             "quais": [dict(q, **analyse(run["reads"][q["stop_point"]])) for q in quais]}
 
@@ -184,6 +212,7 @@ def _f(stats: dict) -> str:
 def markdown(rep: dict) -> str:
     out = [f"## Fraîcheur du service « Prochains passages » (lecture toutes les {rep['interval_s']} s)", "",
            f"{rep['requests']} requêtes, {rep['errors']} échecs" + (", arrêt sur 429" if rep["rate_limited"] else "")
+           + f" ; réponses répétées (partagées) : {rep['repeats']} ; provenance : {json.dumps(rep['origins'])}"
            + f" ; statuts HTTP : {json.dumps(rep['statuses'])}." + (f" Premier échec : {json.dumps(rep['first_failure'], ensure_ascii=False)}" if rep["first_failure"] else ""), "",
            "| Ligne | Quai | Lectures | Lectures avec du neuf | Rythme de mise à jour (médiane) | Changement d'annonce | Âge à la lecture | Âge vu : 10 s / 20 s / 30 s |",
            "|---|---|---|---|---|---|---|---|"]

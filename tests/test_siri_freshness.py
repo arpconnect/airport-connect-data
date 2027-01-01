@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Teste le relevé de fraîcheur (tools/pipeline/siri_freshness.py), sans réseau : écriture des quais, lecture non partagée
-(paramètre `_nc` différent à chaque lecture), passages retenus (ligne, classe R-159, horizon de 20 min), rythme de mise
+(trois écritures acceptées par PRIM, en alternance), réponse répétée écartée, refus de PRIM expliqué, passages retenus (ligne, classe R-159, horizon de 20 min), rythme de mise
 à jour, changements d'annonce, part des lectures avec du neuf, âge vu selon le rythme de relecture, arrêt sur 429.
 
     python3 tests/test_siri_freshness.py
@@ -80,6 +80,7 @@ urls = []
 
 class Resp(io.BytesIO):
     status = 200
+    headers = {"x-airportconnect-cache": "PRIM"}
 
     def __enter__(self):
         return self
@@ -106,9 +107,12 @@ def opener(req, timeout=None):
 run = sf.watch([QUAI], "https://proxy.test/", minutes=1, clock=clock, sleep=clock.sleep, opener=opener)
 check("lectures", run["requests"], 6)
 check("sans échec", (run["errors"], run["rate_limited"]), (0, False))
-nonces = [urllib.parse.parse_qs(urllib.parse.urlparse(u).query)["_nc"][0] for u in urls]
-check("lecture jamais partagée", len(set(nonces)), len(nonces))
-check("référence du quai", urllib.parse.parse_qs(urllib.parse.urlparse(urls[0]).query)["MonitoringRef"], ["STIF:StopArea:SP:43231:"])
+queries = [urllib.parse.urlparse(u).query for u in urls]
+check("trois écritures, chacune toutes les 30 s", (len(set(queries[:3])), queries[:3] == queries[3:6]), (3, True))
+check("référence du quai partout", {tuple(urllib.parse.parse_qs(q)["MonitoringRef"]) for q in queries}, {("STIF:StopArea:SP:43231:",)})
+check("filtre de la ligne relevée", {tuple(urllib.parse.parse_qs(q).get("LineRef", [])) for q in queries}, {(), ("STIF:Line::C01743:",)})
+check("aucun paramètre inconnu de PRIM", {k for q in queries for k in urllib.parse.parse_qs(q)}, {"MonitoringRef", "LineRef"})
+check("provenance", run["origins"], {"PRIM": 6})
 check("passages retenus", {j for _, seen in run["reads"][QUAI["stop_point"]] for j in seen}, {"A"})
 
 a = sf.analyse(run["reads"][QUAI["stop_point"]])
@@ -122,6 +126,22 @@ check("un seul changement d'annonce : pas d'intervalle", a["announcement_change_
 rep = sf.report([QUAI], run)
 md = sf.markdown(rep)
 check("synthèse", ("RER_B" in md, "40 %" in md, "20 s" in md), (True, True, True))
+
+# -- réponse partagée répétée, refus de PRIM ----------------------------------------------------------------------
+clock3 = Clock()
+frozen = body(T0, [visit("A", T0 - 5, T0 + 600, T0 + 630)])
+
+
+def same(req, timeout=None):
+    return Resp(frozen.encode())
+
+
+run3 = sf.watch([QUAI], "https://proxy.test", 0.5, clock=clock3, sleep=clock3.sleep, opener=same)
+check("réponse répétée non comptée", (run3["requests"], run3["repeats"], len(run3["reads"][QUAI["stop_point"]])), (3, 2, 1))
+
+refused = json.dumps({"Siri": {"ServiceDelivery": {"ResponseTimestamp": iso(T0), "StopMonitoringDelivery": [
+    {"ErrorCondition": {"ErrorInformation": {"ErrorText": "Trop de paramètres renseignés"}}}]}}})
+check("raison d'un refus de PRIM", "Trop de paramètres" in sf.why(refused), True)
 
 # -- arrêt sur 429 --------------------------------------------------------------------------------------------------
 import urllib.error  # noqa: E402

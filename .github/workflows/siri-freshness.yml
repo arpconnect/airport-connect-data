@@ -1,7 +1,8 @@
 # Relevé de fraîcheur du service « Prochains passages » d'IDFM (1er janvier 2027, demande de Julien : suivi de course à
 # la précision d'horlogerie ; outil tools/pipeline/siri_freshness.py). Lancement manuel : Actions → siri-freshness →
-# Run workflow. Les quais choisis sont lus toutes les 10 s pendant la durée donnée, à travers le proxy, sans la réponse
-# partagée (paramètre _nc) : chaque lecture atteint PRIM (quota du service : 1 000 000 d'appels par jour ; 3 quais
+# Run workflow. Les quais choisis sont lus toutes les 10 s pendant la durée donnée, à travers le proxy, en alternant trois
+# écritures de la même demande (filtre LineRef ou non, ordre des paramètres) pour ne pas recevoir la réponse partagée
+# 25 s : chaque lecture atteint PRIM (quota du service : 1 000 000 d'appels par jour ; 3 quais
 # pendant 30 min : 540 requêtes, 18 par minute, sous la limite de 120 par minute du proxy). Arrêt au premier 429 (R-83).
 # Sans secret. Rien n'est écrit dans le dépôt : résumé dans la page du traitement et dans son journal.
 name: siri-freshness
