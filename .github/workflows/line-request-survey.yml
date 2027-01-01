@@ -1,0 +1,69 @@
+# Relevé de la « requête ligne » du service « Prochains passages » d'IDFM (1er janvier 2027, demande de Julien : suivi
+# des bus et des trains, indicateur de ponctualité ; outil tools/pipeline/line_request_survey.py). Lancement manuel :
+# Actions → line-request-survey → Run workflow.
+# - couverture : une lecture de chaque ligne en service (environ 50 requêtes, espacées de 1,5 s) ;
+# - suivi : les lignes choisies relues toutes les 30 s pendant la durée donnée (30 min pour 6 lignes : 360 requêtes).
+# À travers le proxy, comme l'application ; arrêt au premier 429 (R-83). Sans secret. Rien n'est écrit dans le dépôt :
+# résumé dans la page du traitement, détail en artefact (14 jours).
+name: line-request-survey
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "coverage (toutes les lignes, une fois) ou track (suivi des lignes choisies)"
+        required: true
+        default: coverage
+      lines:
+        description: "track : codes de data/lines.json, séparés par des virgules"
+        required: false
+        default: RER_B,METRO_14,T7,T9,BUS_350,BUS_183
+      minutes:
+        description: "track : durée du suivi, en minutes (60 au plus)"
+        required: false
+        default: "30"
+
+permissions:
+  contents: read
+
+env:
+  PROXY: https://airport-connect-prim-proxy.airportconnect.workers.dev
+
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Vérifier l'outil
+        run: python3 -I tests/test_line_request_survey.py
+
+      - name: Relever
+        env:
+          MODE: ${{ inputs.mode }}
+          LINES: ${{ inputs.lines }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          mkdir -p work
+          case "$MODE" in
+            coverage)
+              python3 -I tools/pipeline/line_request_survey.py coverage --proxy "$PROXY" --out work/report.json --md work/report.md > /dev/null ;;
+            track)
+              python3 -I -c 'import os,sys; m=float(os.environ["MINUTES"]); sys.exit(0 if 0 < m <= 60 else 1)' \
+                || { echo "::error::minutes : entre 1 et 60"; exit 1; }
+              python3 -I tools/pipeline/line_request_survey.py track --proxy "$PROXY" --lines "$LINES" --minutes "$MINUTES" \
+                --out work/report.json --md work/report.md > /dev/null ;;
+            *) echo "::error::mode inconnu : coverage ou track"; exit 1 ;;
+          esac
+          cat work/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: line-request-survey-${{ inputs.mode }}
+          path: work/report.json
+          retention-days: 14
