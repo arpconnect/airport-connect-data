@@ -75,6 +75,18 @@ def read_quai(proxy: str, sp: str, nonce: int, opener=urllib.request.urlopen):
         return None, None
 
 
+def why(text: str) -> str:
+    """Raison pour laquelle une réponse 200 n'a pas été lue (diagnostic de la synthèse)."""
+    try:
+        smd = json.loads(text)["Siri"]["ServiceDelivery"]["StopMonitoringDelivery"][0]
+    except Exception as e:  # noqa: BLE001 - diagnostic seulement
+        return f"lecture : {type(e).__name__} {e}"[:200]
+    if not isinstance(smd, dict):
+        return f"délivrance de type {type(smd).__name__}"
+    return (f"ErrorCondition={json.dumps(smd.get('ErrorCondition'), ensure_ascii=False)[:200]} ; "
+            f"MonitoredStopVisit de type {type(smd.get('MonitoredStopVisit')).__name__}")
+
+
 def watch(quais: list, proxy: str, minutes: float, clock=time.time, sleep=time.sleep, opener=urllib.request.urlopen) -> dict:
     """Lectures de chaque quai : liste de [heure de la réponse, {course: [enregistrement, annonce]}] (passages mesurés)."""
     start = clock()
@@ -97,7 +109,7 @@ def watch(quais: list, proxy: str, minutes: float, clock=time.time, sleep=time.s
             if parsed is None:
                 errors += 1
                 if failure is None:
-                    failure = {"status": status, "body": (text or "")[:300]}
+                    failure = {"status": status, "why": why(text) if status == 200 else None, "body": (text or "")[:300]}
                 continue
             reference, visits = parsed
             seen = {}
