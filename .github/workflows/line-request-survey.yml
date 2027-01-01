@@ -4,7 +4,7 @@
 # - couverture : une lecture de chaque ligne en service (environ 50 requêtes, espacées de 1,5 s) ;
 # - suivi : les lignes choisies relues toutes les 30 s pendant la durée donnée (30 min pour 6 lignes : 360 requêtes).
 # À travers le proxy, comme l'application ; arrêt au premier 429 (R-83). Sans secret. Rien n'est écrit dans le dépôt :
-# résumé dans la page du traitement, détail en artefact (14 jours).
+# résumé dans la page du traitement et dans son journal, détail en artefact (14 jours) et dans le journal.
 name: line-request-survey
 
 on:
@@ -61,6 +61,9 @@ jobs:
             *) echo "::error::mode inconnu : coverage ou track"; exit 1 ;;
           esac
           cat work/report.md >> "$GITHUB_STEP_SUMMARY"
+          # Aussi dans le journal du traitement (lisible par l'API de GitHub, contrairement aux artefacts).
+          cat work/report.md
+          python3 -I -c 'import json; print("REPORT-JSON " + json.dumps(json.load(open("work/report.json")), ensure_ascii=False, separators=(",", ":")))' 
 
       - uses: actions/upload-artifact@v7
         with:
