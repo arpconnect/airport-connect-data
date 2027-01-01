@@ -137,6 +137,19 @@ def same(req, timeout=None):
 
 
 run3 = sf.watch([QUAI], "https://proxy.test", 0.5, clock=clock3, sleep=clock3.sleep, opener=same)
+# Réponse plus ancienne que la précédente (autre écriture encore partagée) : écartée, pas de fausse mise à jour.
+clock4 = Clock()
+seq = [body(T0, [visit("A", T0 - 5, T0 + 600, T0 + 630)]), body(T0 - 20, [visit("A", T0 - 45, T0 + 600, T0 + 630)]),
+       body(T0 + 20, [visit("A", T0 + 15, T0 + 600, T0 + 630)])]
+
+
+def older(req, timeout=None):
+    return Resp(seq.pop(0).encode())
+
+
+run4 = sf.watch([QUAI], "https://proxy.test", 0.5, clock=clock4, sleep=clock4.sleep, opener=older)
+a4 = sf.analyse(run4["reads"][QUAI["stop_point"]])
+check("réponse plus ancienne écartée", (run4["repeats"], a4["update_interval_s"]["n"], a4["update_interval_s"]["median"]), (1, 1, 20))
 check("réponse répétée non comptée", (run3["requests"], run3["repeats"], len(run3["reads"][QUAI["stop_point"]])), (3, 2, 1))
 
 refused = json.dumps({"Siri": {"ServiceDelivery": {"ResponseTimestamp": iso(T0), "StopMonitoringDelivery": [

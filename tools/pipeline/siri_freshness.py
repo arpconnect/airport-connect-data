@@ -134,8 +134,10 @@ def watch(quais: list, proxy: str, minutes: float, clock=time.time, sleep=time.s
                     failure = {"status": status, "why": why(text) if status == 200 else None, "body": (text or "")[:300]}
                 continue
             reference, visits = parsed
-            if reference == last_ref[q["stop_point"]]:
-                repeats += 1             # même réponse que la lecture précédente (partagée) : rien de neuf à compter
+            if last_ref[q["stop_point"]] is not None and reference <= last_ref[q["stop_point"]]:
+                # Réponse partagée déjà vue, ou plus ancienne que la précédente (une autre écriture encore partagée) :
+                # la compter ferait reculer puis avancer les enregistrements et inventerait des mises à jour.
+                repeats += 1
                 continue
             last_ref[q["stop_point"]] = reference
             seen = {}
@@ -200,7 +202,7 @@ def report(quais: list, run: dict) -> dict:
             "requests": run["requests"], "errors": run["errors"], "repeats": run["repeats"], "origins": run["origins"],
             "statuses": run["statuses"],
             "first_failure": run["first_failure"], "rate_limited": run["rate_limited"],
-            "quais": [dict(q, **analyse(run["reads"][q["stop_point"]])) for q in quais]}
+            "quais": [dict(q, **analyse(run["reads"][q["stop_point"]])) for q in quais], "reads": run["reads"]}
 
 
 def _f(stats: dict) -> str:
