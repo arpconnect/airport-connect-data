@@ -1,0 +1,47 @@
+# Sonde du service « Prochains passages » le long d'une mission (diagnostic du suivi de course, 1er janvier 2027 ; outil
+# tools/pipeline/siri_freshness.py probe). Lancement manuel : les gares données sont lues dans l'ordre toutes les 30 s
+# pendant la durée donnée, à travers le proxy ; résumé par gare (références, terminus, horizon, identifiants de course)
+# et trous (course lue à deux gares de la mission mais pas entre elles). Arrêt au premier 429 (R-83). Sans secret ; rien
+# n'est écrit dans le dépôt : résumé dans le journal du traitement.
+name: siri-probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      route:
+        description: "route GTFS de la ligne (IDFM:C01727 pour le RER C)"
+        required: true
+        default: "IDFM:C01727"
+      stations:
+        description: "gares de la mission, dans l'ordre, séparées par des virgules (stop_id GTFS)"
+        required: true
+      minutes:
+        description: "durée, en minutes (30 au plus)"
+        required: true
+        default: "10"
+
+permissions:
+  contents: read
+
+env:
+  PROXY: https://airport-connect-prim-proxy.airportconnect.workers.dev
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Vérifier l'outil
+        run: python3 -I tests/test_siri_freshness.py
+      - name: Sonder
+        env:
+          ROUTE: ${{ inputs.route }}
+          STATIONS: ${{ inputs.stations }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          python3 -I -c 'import os,sys; m=float(os.environ["MINUTES"]); sys.exit(0 if 0 < m <= 30 else 1)' || { echo "::error::minutes : entre 1 et 30"; exit 1; }
+          python3 -I tools/pipeline/siri_freshness.py probe --proxy "$PROXY" --route "$ROUTE" --stations "$STATIONS" --minutes "$MINUTES"

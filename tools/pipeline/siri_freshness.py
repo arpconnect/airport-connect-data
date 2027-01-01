@@ -227,6 +227,109 @@ def markdown(rep: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+# -- sonde d'une ligne le long d'une mission (diagnostic du suivi de course, 1er janvier 2027) --------------------------
+def probe_station(text: str, sp: str, route: str, reference_now: int) -> dict:
+    """Résumé d'une lecture de gare pour la ligne [route] : passages, références, terminus, heures, identifiants."""
+    try:
+        doc = json.loads(text)
+        delivery = doc["Siri"]["ServiceDelivery"]
+        smd = delivery["StopMonitoringDelivery"][0]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return {"ok": False}
+    if smd.get("ErrorCondition") is not None:
+        return {"ok": False, "error": str(smd.get("ErrorCondition"))[:200]}
+    ref_now = rt.parse_time(delivery.get("ResponseTimestamp")) or reference_now
+    raw = smd.get("MonitoredStopVisit") or []
+    out = {"ok": True, "visits": len(raw), "monitoring_refs": {}, "line": 0, "no_journey": 0, "dest_kinds": {},
+           "arrival_only": 0, "horizon_s": None, "journeys": {}, "notes": set()}
+    for item in raw:
+        mref = ((item.get("MonitoringRef") or {}).get("value")) or ""
+        out["monitoring_refs"][mref.split(":")[1] if mref.count(":") > 1 else mref] = out["monitoring_refs"].get(mref.split(":")[1] if mref.count(":") > 1 else mref, 0) + 1
+        mvj = item.get("MonitoredVehicleJourney") or {}
+        if rt.route_id_of_line_ref(((mvj.get("LineRef") or {}).get("value"))) != route:
+            continue
+        out["line"] += 1
+        same_stop = rt.stop_id_of_ref(mref) == sp
+        j = ((mvj.get("FramedVehicleJourneyRef") or {}).get("DatedVehicleJourneyRef"))
+        call = mvj.get("MonitoredCall") or {}
+        dep = rt.parse_time(call.get("ExpectedDepartureTime")) or rt.parse_time(call.get("AimedDepartureTime"))
+        arr = rt.parse_time(call.get("ExpectedArrivalTime")) or rt.parse_time(call.get("AimedArrivalTime"))
+        if dep is None and arr is not None:
+            out["arrival_only"] += 1
+        t = dep or arr
+        if t is not None:
+            h = t - ref_now
+            out["horizon_s"] = h if out["horizon_s"] is None else max(out["horizon_s"], h)
+        dref = ((mvj.get("DestinationRef") or {}).get("value")) or ""
+        kind = dref.split(":")[1] if dref.count(":") > 1 else ("vide" if not dref else dref)
+        out["dest_kinds"][kind] = out["dest_kinds"].get(kind, 0) + 1
+        for n in (mvj.get("JourneyNote") or []):
+            if isinstance(n, dict) and n.get("value"):
+                out["notes"].add(n["value"])
+        if not j:
+            out["no_journey"] += 1
+            continue
+        out["journeys"][j] = {"t": t, "same_stop": same_stop, "dest": dref}
+    out["notes"] = sorted(out["notes"])[:5]
+    return out
+
+
+def probe(stations: list, route: str, proxy: str, minutes: float, clock=time.time, sleep=time.sleep,
+          opener=urllib.request.urlopen) -> dict:
+    """Lit les gares d'une mission, dans l'ordre, toutes les 30 s pendant [minutes] ; trous : une course lue à deux gares
+    de la mission mais pas à une gare entre elles (heure manquante à l'écran de course)."""
+    start = clock()
+    polls, requests, errors = [], 0, 0
+    while clock() - start < minutes * 60:
+        cycle = clock()
+        row = []
+        for i, sp in enumerate(stations):
+            if i:
+                sleep(SPACING_S)
+            status, text, _ = read_quai(proxy, sp, route, 0, opener)
+            requests += 1
+            if status == 429:
+                return {"requests": requests, "errors": errors, "rate_limited": True, "polls": polls}
+            row.append(probe_station(text, sp, route, int(clock())) if status == 200 else {"ok": False, "http": status})
+            if status != 200:
+                errors += 1
+        polls.append(row)
+        rest = 30 - (clock() - cycle)
+        if rest > 0:
+            sleep(rest)
+    return {"requests": requests, "errors": errors, "rate_limited": False, "polls": polls}
+
+
+def probe_report(stations: list, run: dict) -> dict:
+    per = []
+    holes = {i: 0 for i in range(len(stations))}
+    seen_between = {i: 0 for i in range(len(stations))}
+    for row in run["polls"]:
+        by_j = {}
+        for i, st in enumerate(row):
+            for j in (st.get("journeys") or {}):
+                by_j.setdefault(j, []).append(i)
+        for j, idx in by_j.items():
+            lo, hi = min(idx), max(idx)
+            present = set(idx)
+            for k in range(lo + 1, hi):
+                seen_between[k] += 1
+                if k not in present and row[k].get("ok"):
+                    holes[k] += 1
+    first = run["polls"][0] if run["polls"] else []
+    for i, sp in enumerate(stations):
+        st = first[i] if i < len(first) else {}
+        per.append({"i": i, "stop": sp, "ok": st.get("ok"), "visits": st.get("visits"), "line": st.get("line"),
+                    "monitoring_refs": st.get("monitoring_refs"), "no_journey": st.get("no_journey"),
+                    "dest_kinds": st.get("dest_kinds"), "arrival_only": st.get("arrival_only"),
+                    "horizon_s": st.get("horizon_s"), "notes": st.get("notes"),
+                    "same_stop": sum(1 for v in (st.get("journeys") or {}).values() if v["same_stop"]),
+                    "journeys": len(st.get("journeys") or {}),
+                    "holes": holes[i], "between": seen_between[i]})
+    return {"schema": SCHEMA + "/probe", "requests": run["requests"], "errors": run["errors"],
+            "rate_limited": run["rate_limited"], "polls": len(run["polls"]), "stations": per}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0].strip())
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -236,7 +339,17 @@ def main() -> int:
     w.add_argument("--minutes", type=float, default=30)
     w.add_argument("--out", type=Path)
     w.add_argument("--md", type=Path)
+    pr = sub.add_parser("probe")
+    pr.add_argument("--proxy", required=True)
+    pr.add_argument("--route", required=True)
+    pr.add_argument("--stations", required=True)
+    pr.add_argument("--minutes", type=float, default=10)
     args = ap.parse_args()
+    if args.cmd == "probe":
+        stations = [x for x in args.stations.split(",") if x]
+        rep = probe_report(stations, probe(stations, args.route, args.proxy, args.minutes))
+        print("REPORT-JSON " + json.dumps(rep, ensure_ascii=False, separators=(",", ":")))
+        return 0
     if not 0 < args.minutes <= 60:
         raise SystemExit("minutes : entre 1 et 60")
     quais = [parse_quai(s) for s in args.quai]
