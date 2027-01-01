@@ -282,7 +282,7 @@ def probe_station(text: str, sp: str, route: str, reference_now: int) -> dict:
             out["past"].append(ref_now - exp)
         aimed = rt.parse_time(call.get("AimedDepartureTime")) or rt.parse_time(call.get("AimedArrivalTime"))
         out["journeys"][j] = {"t": t, "exp": exp, "aimed": aimed, "same_stop": same_stop, "dest": dref, "ds": ds,
-                              "as": ast, "vas": vas}
+                              "as": ast, "vas": vas, "exp_arr": rt.parse_time(call.get("ExpectedArrivalTime"))}
     out["notes"] = sorted(out["notes"])[:5]
     return out
 
@@ -333,7 +333,7 @@ def probe_report(stations: list, run: dict) -> dict:
     # Disparition après l'heure annoncée : pour chaque course et gare, dernière lecture où elle figure, première où
     # elle n'y est plus, et heure annoncée à la dernière lecture.
     lags, pasts, statuses, at_stop = [], [], {}, {}
-    last, history, traces, equal, with_exp = {}, {}, [], 0, 0
+    last, history, traces, equal, with_exp, at_last_to_gone = {}, {}, [], 0, 0, []
     for row in run["polls"]:
         for i, st in enumerate(row):
             if not st.get("ok"):
@@ -354,6 +354,9 @@ def probe_report(stations: list, run: dict) -> dict:
                     equal += v["exp"] == v["aimed"]
             for (li, lj), (lref, lexp) in list(last.items()):
                 if li == i and lj not in js:
+                    flagged = [r for r, e, a, d, v in history[(li, lj)] if v]
+                    if flagged:
+                        at_last_to_gone.append(st["ref"] - flagged[-1])
                     if lexp is not None:
                         lags.append({"gone_after_expected_s": st["ref"] - lexp, "last_seen_vs_expected_s": lref - lexp})
                         if len(traces) < 12:
@@ -369,7 +372,40 @@ def probe_report(stations: list, run: dict) -> dict:
         return v[min(len(v) - 1, int(p * (len(v) - 1)))] if v else None
     gone = sorted(x["gone_after_expected_s"] for x in lags)
     seen = sorted(x["last_seen_vs_expected_s"] for x in lags)
-    timing = {"statuses": statuses, "vehicle_at_stop": at_stop,
+    # Courses listées longtemps après l'heure annoncée (plus de 3 min) : annonce figée ? course vue ailleurs à venir ?
+    stale = {"n": 0, "expected_equals_aimed": 0, "at_stop": 0, "cancelled": 0, "future_elsewhere": 0, "seen_elsewhere": 0}
+    # Train à quai (VehicleAtStop) : première lecture « à quai » par rapport à l'arrivée annoncée, durée à quai lue,
+    # disparition après la dernière lecture « à quai ».
+    at_first = []
+    for row in run["polls"]:
+        where = {}
+        for k, st in enumerate(row):
+            if st.get("ok"):
+                for j, v in (st.get("journeys") or {}).items():
+                    where.setdefault(j, []).append((k, v["exp"], st["ref"]))
+        for k, st in enumerate(row):
+            if not st.get("ok"):
+                continue
+            for j, v in (st.get("journeys") or {}).items():
+                if v["exp"] is None or st["ref"] - v["exp"] <= 180:
+                    continue
+                stale["n"] += 1
+                stale["expected_equals_aimed"] += v["exp"] == v.get("aimed")
+                stale["at_stop"] += bool(v.get("vas"))
+                stale["cancelled"] += v.get("ds") == "cancelled"
+                others = [w for w in where.get(j, []) if w[0] != k]
+                stale["seen_elsewhere"] += bool(others)
+                stale["future_elsewhere"] += any(e is not None and e > r for _, e, r in others)
+    for (i, j), h in history.items():
+        flags = [(r, e) for r, e, a, d, v in h if v]
+        if flags:
+            at_first.append(flags[0][0] - flags[0][1] if flags[0][1] is not None else None)
+    at_first = sorted(x for x in at_first if x is not None)
+    timing_at_stop = {"journeys_flagged": len(at_first), "first_flag_minus_expected_median": pct(at_first, .5),
+                      "p10": pct(at_first, .1), "p90": pct(at_first, .9), "disappearances_after_flag": len(at_last_to_gone),
+                      "gone_after_last_flag_median": pct(sorted(at_last_to_gone), .5),
+                      "gone_after_last_flag_max": max(at_last_to_gone) if at_last_to_gone else None}
+    timing = {"statuses": statuses, "vehicle_at_stop": at_stop, "stale_over_180_s": stale, "at_stop_timing": timing_at_stop,
               "expected_equals_aimed": {"n": with_exp, "equal": equal}, "traces": traces,
               "listed_after_expected_s": {"n": len(pasts), "median": pct(pasts, .5), "p90": pct(pasts, .9), "max": pasts[-1] if pasts else None},
               "disappearance": {"n": len(gone), "gone_after_expected_median": pct(gone, .5), "p10": pct(gone, .1), "p90": pct(gone, .9),
