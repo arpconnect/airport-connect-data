@@ -168,6 +168,29 @@ clock2 = Clock()
 run2 = sf.watch([QUAI, dict(QUAI, stop_point="IDFM:14648")], "https://proxy.test", 30, clock=clock2, sleep=clock2.sleep, opener=limited)
 check("arrêt au premier 429", (run2["requests"], run2["rate_limited"]), (1, True))
 
+# -- sonde : disparition d'une course par rapport à l'heure annoncée (départ réel) ----------------------------------
+clock4 = Clock()
+STATION = "IDFM:monomodalStopPlace:43231"
+
+
+def departing(req, timeout=None):
+    # Course A annoncée à T0 + 30 (théorique T0), encore listée jusqu'à T0 + 45, disparue ensuite.
+    now = int(clock4())
+    visits = [visit("A", now - 2, T0, T0 + 30)] if now < T0 + 50 else []
+    return Resp(body(now, visits).encode())
+
+
+run4 = sf.probe([STATION], "IDFM:C01743", "https://proxy.test", 2, clock=clock4, sleep=clock4.sleep, opener=departing,
+                interval=15)
+t4 = sf.probe_report([STATION], run4)["timing"]
+check("sonde : relecture à l'intervalle donné", run4["requests"], 8)
+check("sonde : course encore listée après l'heure annoncée", (t4["listed_after_expected_s"]["n"], t4["listed_after_expected_s"]["max"]), (1, 15))
+check("sonde : disparition", (t4["disappearance"]["n"], t4["disappearance"]["gone_after_expected_median"],
+                              t4["disappearance"]["last_seen_vs_expected_median"]), (1, 30, 15))
+check("sonde : annoncée ≠ théorique", t4["expected_equals_aimed"], {"n": 4, "equal": 0})
+check("sonde : trace de la disparition", [r["read_minus_expected_s"] for r in t4["traces"][0]["reads"]], [-30, -15, 0, 15])
+check("sonde : champ VehicleAtStop absent", t4["vehicle_at_stop"], {"absent": 4})
+
 if failures:
     print("\n".join(failures))
     print(f"{len(failures)} échec(s), {passed} réussi(s)")

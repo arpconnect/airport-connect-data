@@ -1,7 +1,8 @@
 # Sonde du service « Prochains passages » le long d'une mission (diagnostic du suivi de course, 1er janvier 2027 ; outil
-# tools/pipeline/siri_freshness.py probe). Lancement manuel : les gares données sont lues dans l'ordre toutes les 30 s
-# pendant la durée donnée, à travers le proxy ; résumé par gare (références, terminus, horizon, identifiants de course)
-# et trous (course lue à deux gares de la mission mais pas entre elles). Arrêt au premier 429 (R-83). Sans secret ; rien
+# tools/pipeline/siri_freshness.py probe). Lancement manuel : les gares données sont lues dans l'ordre à l'intervalle
+# donné pendant la durée donnée, à travers le proxy ; résumé par gare (références, terminus, horizon, identifiants de course)
+# trous (course lue à deux gares de la mission mais pas entre elles) et disparition d'une course par rapport à l'heure
+# annoncée (départ réel). Arrêt au premier 429 (R-83). Sans secret ; rien
 # n'est écrit dans le dépôt : résumé dans le journal du traitement.
 name: siri-probe
 
@@ -19,6 +20,10 @@ on:
         description: "durée, en minutes (30 au plus)"
         required: true
         default: "10"
+      interval:
+        description: "relecture de chaque gare, en secondes (10 à 60)"
+        required: true
+        default: "30"
 
 permissions:
   contents: read
@@ -42,6 +47,7 @@ jobs:
           ROUTE: ${{ inputs.route }}
           STATIONS: ${{ inputs.stations }}
           MINUTES: ${{ inputs.minutes }}
+          INTERVAL: ${{ inputs.interval }}
         run: |
           python3 -I -c 'import os,sys; m=float(os.environ["MINUTES"]); sys.exit(0 if 0 < m <= 30 else 1)' || { echo "::error::minutes : entre 1 et 30"; exit 1; }
-          python3 -I tools/pipeline/siri_freshness.py probe --proxy "$PROXY" --route "$ROUTE" --stations "$STATIONS" --minutes "$MINUTES"
+          python3 -I tools/pipeline/siri_freshness.py probe --proxy "$PROXY" --route "$ROUTE" --stations "$STATIONS" --minutes "$MINUTES" --interval "$INTERVAL"

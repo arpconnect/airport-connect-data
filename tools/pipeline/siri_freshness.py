@@ -52,7 +52,8 @@ INTERVAL_S = 10
 SPACING_S = 0.3
 NEAR_S = 20 * 60               # seuls comptent les passages annoncés dans les 20 min : ceux d'un suivi de course
 STRIDES = (1, 2, 3)
-VARIANTS = range(3)              # une lecture sur 1, 2 ou 3 : relecture toutes les 10, 20 ou 30 s
+VARIANTS = range(3)
+PROBE_INTERVAL_S = 30              # sonde : une lecture de chaque gare toutes les 30 s par défaut (--interval)
 
 
 def parse_quai(spec: str) -> dict:
@@ -241,7 +242,8 @@ def probe_station(text: str, sp: str, route: str, reference_now: int) -> dict:
     ref_now = rt.parse_time(delivery.get("ResponseTimestamp")) or reference_now
     raw = smd.get("MonitoredStopVisit") or []
     out = {"ok": True, "visits": len(raw), "monitoring_refs": {}, "line": 0, "no_journey": 0, "dest_kinds": {},
-           "arrival_only": 0, "horizon_s": None, "journeys": {}, "notes": set()}
+           "arrival_only": 0, "horizon_s": None, "journeys": {}, "notes": set(), "dep_status": {}, "arr_status": {},
+           "at_stop": {}, "past": [], "ref": ref_now}
     for item in raw:
         mref = ((item.get("MonitoringRef") or {}).get("value")) or ""
         out["monitoring_refs"][mref.split(":")[1] if mref.count(":") > 1 else mref] = out["monitoring_refs"].get(mref.split(":")[1] if mref.count(":") > 1 else mref, 0) + 1
@@ -269,15 +271,27 @@ def probe_station(text: str, sp: str, route: str, reference_now: int) -> dict:
         if not j:
             out["no_journey"] += 1
             continue
-        out["journeys"][j] = {"t": t, "same_stop": same_stop, "dest": dref}
+        ds, ast = call.get("DepartureStatus") or "", call.get("ArrivalStatus") or ""
+        out["dep_status"][ds or "vide"] = out["dep_status"].get(ds or "vide", 0) + 1
+        out["arr_status"][ast or "vide"] = out["arr_status"].get(ast or "vide", 0) + 1
+        vas = call.get("VehicleAtStop")
+        key = "absent" if vas is None else str(vas).lower()
+        out["at_stop"][key] = out["at_stop"].get(key, 0) + 1
+        exp = rt.parse_time(call.get("ExpectedDepartureTime")) or rt.parse_time(call.get("ExpectedArrivalTime"))
+        if exp is not None and exp < ref_now:
+            out["past"].append(ref_now - exp)
+        aimed = rt.parse_time(call.get("AimedDepartureTime")) or rt.parse_time(call.get("AimedArrivalTime"))
+        out["journeys"][j] = {"t": t, "exp": exp, "aimed": aimed, "same_stop": same_stop, "dest": dref, "ds": ds,
+                              "as": ast, "vas": vas}
     out["notes"] = sorted(out["notes"])[:5]
     return out
 
 
 def probe(stations: list, route: str, proxy: str, minutes: float, clock=time.time, sleep=time.sleep,
-          opener=urllib.request.urlopen) -> dict:
-    """Lit les gares d'une mission, dans l'ordre, toutes les 30 s pendant [minutes] ; trous : une course lue à deux gares
-    de la mission mais pas à une gare entre elles (heure manquante à l'écran de course)."""
+          opener=urllib.request.urlopen, interval: float = PROBE_INTERVAL_S) -> dict:
+    """Lit les gares d'une mission, dans l'ordre, toutes les [interval] s pendant [minutes] ; trous : une course lue à deux
+    gares de la mission mais pas à une gare entre elles (heure manquante à l'écran de course) ; moment où une course
+    disparaît d'une gare par rapport à l'heure qui y était annoncée (départ réel, 1er janvier 2027)."""
     start = clock()
     polls, requests, errors = [], 0, 0
     while clock() - start < minutes * 60:
@@ -294,7 +308,7 @@ def probe(stations: list, route: str, proxy: str, minutes: float, clock=time.tim
             if status != 200:
                 errors += 1
         polls.append(row)
-        rest = 30 - (clock() - cycle)
+        rest = interval - (clock() - cycle)
         if rest > 0:
             sleep(rest)
     return {"requests": requests, "errors": errors, "rate_limited": False, "polls": polls}
@@ -316,6 +330,50 @@ def probe_report(stations: list, run: dict) -> dict:
                 seen_between[k] += 1
                 if k not in present and row[k].get("ok"):
                     holes[k] += 1
+    # Disparition après l'heure annoncée : pour chaque course et gare, dernière lecture où elle figure, première où
+    # elle n'y est plus, et heure annoncée à la dernière lecture.
+    lags, pasts, statuses, at_stop = [], [], {}, {}
+    last, history, traces, equal, with_exp = {}, {}, [], 0, 0
+    for row in run["polls"]:
+        for i, st in enumerate(row):
+            if not st.get("ok"):
+                continue
+            pasts += st.get("past", [])
+            for k, v in (st.get("dep_status") or {}).items():
+                statuses["dep:" + k] = statuses.get("dep:" + k, 0) + v
+            for k, v in (st.get("arr_status") or {}).items():
+                statuses["arr:" + k] = statuses.get("arr:" + k, 0) + v
+            for k, v in (st.get("at_stop") or {}).items():
+                at_stop[k] = at_stop.get(k, 0) + v
+            js = st.get("journeys") or {}
+            for j, v in js.items():
+                last[(i, j)] = (st["ref"], v["exp"])
+                history.setdefault((i, j), []).append((st["ref"], v["exp"], v.get("aimed"), v.get("ds"), v.get("vas")))
+                if v["exp"] is not None and v.get("aimed") is not None:
+                    with_exp += 1
+                    equal += v["exp"] == v["aimed"]
+            for (li, lj), (lref, lexp) in list(last.items()):
+                if li == i and lj not in js:
+                    if lexp is not None:
+                        lags.append({"gone_after_expected_s": st["ref"] - lexp, "last_seen_vs_expected_s": lref - lexp})
+                        if len(traces) < 12:
+                            # Dernières lectures avant la disparition : écart lecture - heure annoncée, annoncée - théorique.
+                            traces.append({"station": li, "gone_at_minus_expected_s": st["ref"] - lexp, "reads": [
+                                {"read_minus_expected_s": r - e if e is not None else None,
+                                 "expected_minus_aimed_s": e - a if e is not None and a is not None else None,
+                                 "status": d or None, "at_stop": v}
+                                for r, e, a, d, v in history[(li, lj)][-6:]]})
+                    del last[(li, lj)]
+    pasts.sort()
+    def pct(v, p):
+        return v[min(len(v) - 1, int(p * (len(v) - 1)))] if v else None
+    gone = sorted(x["gone_after_expected_s"] for x in lags)
+    seen = sorted(x["last_seen_vs_expected_s"] for x in lags)
+    timing = {"statuses": statuses, "vehicle_at_stop": at_stop,
+              "expected_equals_aimed": {"n": with_exp, "equal": equal}, "traces": traces,
+              "listed_after_expected_s": {"n": len(pasts), "median": pct(pasts, .5), "p90": pct(pasts, .9), "max": pasts[-1] if pasts else None},
+              "disappearance": {"n": len(gone), "gone_after_expected_median": pct(gone, .5), "p10": pct(gone, .1), "p90": pct(gone, .9),
+                                "last_seen_vs_expected_median": pct(seen, .5), "last_seen_p90": pct(seen, .9), "last_seen_max": seen[-1] if seen else None}}
     first = run["polls"][0] if run["polls"] else []
     for i, sp in enumerate(stations):
         st = first[i] if i < len(first) else {}
@@ -327,7 +385,7 @@ def probe_report(stations: list, run: dict) -> dict:
                     "journeys": len(st.get("journeys") or {}),
                     "holes": holes[i], "between": seen_between[i]})
     return {"schema": SCHEMA + "/probe", "requests": run["requests"], "errors": run["errors"],
-            "rate_limited": run["rate_limited"], "polls": len(run["polls"]), "stations": per}
+            "rate_limited": run["rate_limited"], "polls": len(run["polls"]), "timing": timing, "stations": per}
 
 
 def main() -> int:
@@ -344,10 +402,14 @@ def main() -> int:
     pr.add_argument("--route", required=True)
     pr.add_argument("--stations", required=True)
     pr.add_argument("--minutes", type=float, default=10)
+    pr.add_argument("--interval", type=float, default=PROBE_INTERVAL_S)
     args = ap.parse_args()
     if args.cmd == "probe":
         stations = [x for x in args.stations.split(",") if x]
-        rep = probe_report(stations, probe(stations, args.route, args.proxy, args.minutes))
+        if not 10 <= args.interval <= 60:
+            print("--interval : entre 10 et 60 s", file=sys.stderr)
+            return 2
+        rep = probe_report(stations, probe(stations, args.route, args.proxy, args.minutes, interval=args.interval))
         print("REPORT-JSON " + json.dumps(rep, ensure_ascii=False, separators=(",", ":")))
         return 0
     if not 0 < args.minutes <= 60:
