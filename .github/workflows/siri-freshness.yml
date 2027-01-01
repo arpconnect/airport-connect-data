@@ -1,0 +1,54 @@
+# Relevé de fraîcheur du service « Prochains passages » d'IDFM (1er janvier 2027, demande de Julien : suivi de course à
+# la précision d'horlogerie ; outil tools/pipeline/siri_freshness.py). Lancement manuel : Actions → siri-freshness →
+# Run workflow. Les quais choisis sont lus toutes les 10 s pendant la durée donnée, à travers le proxy, sans la réponse
+# partagée (paramètre _nc) : chaque lecture atteint PRIM (quota du service : 1 000 000 d'appels par jour ; 3 quais
+# pendant 30 min : 540 requêtes, 18 par minute, sous la limite de 120 par minute du proxy). Arrêt au premier 429 (R-83).
+# Sans secret. Rien n'est écrit dans le dépôt : résumé dans la page du traitement et dans son journal.
+name: siri-freshness
+
+on:
+  workflow_dispatch:
+    inputs:
+      quais:
+        description: "LIGNE:QUAI:ROUTE, séparés par des virgules (QUAI et ROUTE au format de la base)"
+        required: true
+        default: "RER_B:IDFM:monomodalStopPlace:43231:IDFM:C01743,BUS_350:IDFM:14648:IDFM:C01298,METRO_14:IDFM:490833:IDFM:C01384"
+      minutes:
+        description: "durée, en minutes (60 au plus)"
+        required: true
+        default: "30"
+
+permissions:
+  contents: read
+
+env:
+  PROXY: https://airport-connect-prim-proxy.airportconnect.workers.dev
+
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Vérifier l'outil
+        run: python3 -I tests/test_siri_freshness.py
+
+      - name: Relever
+        env:
+          QUAIS: ${{ inputs.quais }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          mkdir -p work
+          args=()
+          IFS=',' read -ra list <<< "$QUAIS"
+          for q in "${list[@]}"; do args+=(--quai "$q"); done
+          python3 -I tools/pipeline/siri_freshness.py watch --proxy "$PROXY" "${args[@]}" --minutes "$MINUTES" \
+            --out work/report.json --md work/report.md > /dev/null
+          cat work/report.md >> "$GITHUB_STEP_SUMMARY"
+          cat work/report.md
+          python3 -I -c 'import json; print("REPORT-JSON " + json.dumps(json.load(open("work/report.json")), ensure_ascii=False, separators=(",", ":")))'
