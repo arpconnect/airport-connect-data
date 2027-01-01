@@ -80,6 +80,7 @@ def watch(quais: list, proxy: str, minutes: float, clock=time.time, sleep=time.s
     start = clock()
     reads = {q["stop_point"]: [] for q in quais}
     requests = errors = 0
+    statuses, failure = {}, None
     limited = False
     while not limited and clock() - start < minutes * 60:
         cycle = clock()
@@ -88,12 +89,15 @@ def watch(quais: list, proxy: str, minutes: float, clock=time.time, sleep=time.s
                 sleep(SPACING_S)
             status, text = read_quai(proxy, q["stop_point"], int(clock() * 1000) * 10 + i, opener)
             requests += 1
+            statuses[str(status)] = statuses.get(str(status), 0) + 1
             if status == 429:
                 limited = True
                 break
             parsed = ss.observations(text, q, int(clock())) if status == 200 else None
             if parsed is None:
                 errors += 1
+                if failure is None:
+                    failure = {"status": status, "body": (text or "")[:300]}
                 continue
             reference, visits = parsed
             seen = {}
@@ -106,7 +110,7 @@ def watch(quais: list, proxy: str, minutes: float, clock=time.time, sleep=time.s
         if rest > 0 and not limited:
             sleep(rest)
     return {"started_at": int(start), "ended_at": int(clock()), "requests": requests, "errors": errors,
-            "rate_limited": limited, "reads": reads}
+            "statuses": statuses, "first_failure": failure, "rate_limited": limited, "reads": reads}
 
 
 def _stats(values: list) -> dict:
@@ -154,7 +158,8 @@ def analyse(reads: list) -> dict:
 
 def report(quais: list, run: dict) -> dict:
     return {"schema": SCHEMA, "interval_s": INTERVAL_S, "started_at": run["started_at"], "ended_at": run["ended_at"],
-            "requests": run["requests"], "errors": run["errors"], "rate_limited": run["rate_limited"],
+            "requests": run["requests"], "errors": run["errors"], "statuses": run["statuses"],
+            "first_failure": run["first_failure"], "rate_limited": run["rate_limited"],
             "quais": [dict(q, **analyse(run["reads"][q["stop_point"]])) for q in quais]}
 
 
@@ -166,7 +171,8 @@ def _f(stats: dict) -> str:
 
 def markdown(rep: dict) -> str:
     out = [f"## Fraîcheur du service « Prochains passages » (lecture toutes les {rep['interval_s']} s)", "",
-           f"{rep['requests']} requêtes, {rep['errors']} échecs" + (", arrêt sur 429" if rep["rate_limited"] else "") + ".", "",
+           f"{rep['requests']} requêtes, {rep['errors']} échecs" + (", arrêt sur 429" if rep["rate_limited"] else "")
+           + f" ; statuts HTTP : {json.dumps(rep['statuses'])}." + (f" Premier échec : {json.dumps(rep['first_failure'], ensure_ascii=False)}" if rep["first_failure"] else ""), "",
            "| Ligne | Quai | Lectures | Lectures avec du neuf | Rythme de mise à jour (médiane) | Changement d'annonce | Âge à la lecture | Âge vu : 10 s / 20 s / 30 s |",
            "|---|---|---|---|---|---|---|---|"]
     for q in rep["quais"]:
