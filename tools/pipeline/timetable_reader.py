@@ -648,12 +648,16 @@ class Timetable:
             order = orders.get((grp.line, grp.sector or sort_sector))
             return (order is None, order if order is not None else 0, grp.line)
 
-        # Ordre (R-104, D-18) : par aéroport, puis les cartes qui ont un passage, par prochain départ ; puis celles
-        # dont le service est terminé ou pas commencé, par heure de reprise (R-57), sans reprise connue en dernier ;
-        # à égalité, l'ordre des lignes de l'aéroport.
+        # Ordre (R-104 ; par ligne depuis le 2 janvier 2027, demande de Julien) : par aéroport, puis les cartes qui ont
+        # un passage avant celles dont le service est terminé ou pas commencé ; dans chacun, l'ordre des lignes de
+        # l'aéroport (R-165 : VAL, famille, numéro, line_ranks), puis le prochain départ (les deux sens d'une ligne).
+        ranks = self.line_ranks()
+
         def rank(grp):
+            r = ranks.get((grp.line, grp.sector or sort_sector))
             return (SECTORS.index(grp.sector) if grp.sector else 0,
-                    not grp.board.passages, next_departure(grp.board), *line_rank(grp), grp.key)
+                    not grp.board.passages, r is None, r if r is not None else 0, *line_rank(grp),
+                    next_departure(grp.board), grp.key)
         return sorted(out, key=rank)
 
     # -- autour de moi (R-101, décision D-8) ---------------------------------------------------------
@@ -718,6 +722,21 @@ class Timetable:
         return self._boardings
 
     # -- lignes des onglets Plans et Trafic (R-165) et fiche ligne (R-161 à R-163) ----------------------------
+    def line_ranks(self) -> dict:
+        """Rang de chaque ligne dans chaque aéroport (R-165 : lignes actives d'abord, VAL, famille, numéro dans l'ordre
+        naturel, code), aéroports de l'accueil seulement compris (Beauvais) : l'ordre des cartes de l'accueil (R-104,
+        2 janvier 2027) et celui des onglets Plans et Trafic ([line_catalogue])."""
+        rows = self.con.execute(
+            """SELECT s.sector, l.code, l.app_type, l.state, COALESCE(l.short_name, l.display_name), l.category
+               FROM line_sector s JOIN line l ON l.id = s.line_id""").fetchall()
+        out = {}
+        for sector in SECTORS:
+            items = sorted((r for r in rows if r[0] == sector),
+                           key=lambda r: (r[3] != "active", not is_val(r[2], r[5]), FAMILY_RANK[r[2]], natural_key(r[4]), r[1]))
+            for i, r in enumerate(items):
+                out[(r[1], sector)] = i
+        return out
+
     def line_catalogue(self) -> list:
         """Lignes des onglets Plans et Trafic (R-165, D-18) : pour chaque aéroport, dans l'ordre ROISSY, ORLY,
         BOURGET (pas les aéroports de l'accueil seulement, HOME_ONLY_SECTORS), ses lignes actives, les VAL d'abord (CDGVAL, Orlyval : navettes ferroviaires, `SHUTTLE` et `RAIL`),
