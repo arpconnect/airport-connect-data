@@ -377,6 +377,12 @@ def main() -> int:
                                                                          {"S": {date(2026, 7, 2), date(2026, 7, 9)}},
                                                                          {"lines": [{"idfm_route_id": "RZ", "app_type": "BUS", "state": "active"}]},
                                                                          date(2026, 7, 10)), True)
+        # Veille fériée (2 janvier 2027) : le 1er janvier, desserte de dimanche, comparé au dimanche suivant et non au
+        # vendredi suivant ; la base construite dans la nuit couvre alors la nuit en cours.
+        check("veille fériée : comparée au dimanche suivant", bt.previous_day_complete(
+            date(2027, 1, 1), {"s": {"route_id": "RZ", "service_id": "D"}, **{f"w{i}": {"route_id": "RZ", "service_id": "W"} for i in range(3)}},
+            {"D": {date(2027, 1, 1), date(2027, 1, 3)}, "W": {date(2027, 1, 8), date(2027, 1, 4)}},
+            {"lines": [{"idfm_route_id": "RZ", "app_type": "BUS", "state": "active"}]}, date(2027, 1, 30)), True)
         check("veille avec les seuls trains : partielle", bt.previous_day_complete(date(2026, 7, 2), {"t": {"route_id": "RB", "service_id": "S"}},
                                                                                    {"S": {date(2026, 7, 2), date(2026, 7, 9)}},
                                                                                    {"lines": [{"idfm_route_id": "RB", "app_type": "TRAIN", "state": "active"}]},

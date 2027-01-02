@@ -284,7 +284,10 @@ def missing_days(per_day: dict, first: date, last: date) -> list:
 def previous_day_complete(day: date, trips: dict, svc_dates: dict, lines_doc: dict, last: date) -> bool:
     """La veille du jour de construction est-elle complète dans le GTFS (R-22, révision du 2 décembre 2026) ? Les jours
     passés partiels n'ont que des trains SNCF (constat du 8 octobre 2026) : la veille est complète si les lignes autres
-    que les trains y ont des trajets, au moins 80 % de ceux du même jour de la semaine suivante (ou précédente)."""
+    que les trains y ont des trajets, au moins 80 % de ceux du prochain jour du même type (ou du précédent) : même jour
+    de la semaine, un férié comptant comme un dimanche (correction du 2 janvier 2027 : le 1er janvier, férié, était
+    comparé au vendredi suivant, la veille jugée partielle, et la base construite à 02:16 ne couvrait pas la nuit en
+    cours : « Horaires indisponibles » et « horaires incomplets » jusqu'au matin)."""
     kind = {l["idfm_route_id"]: l["app_type"] for l in lines_doc["lines"] if l["state"] == "active"}
     others = [t["service_id"] for t in trips.values() if kind.get(t["route_id"]) not in (None, "TRAIN")]
 
@@ -292,7 +295,10 @@ def previous_day_complete(day: date, trips: dict, svc_dates: dict, lines_doc: di
         return sum(1 for sid in others if d in svc_dates.get(sid, ()))
 
     n = count(day)
-    ref = day + timedelta(days=7) if day + timedelta(days=7) <= last else day - timedelta(days=7)
+    kind = day_kind(day)
+    after = [day + timedelta(days=i) for i in range(1, 15) if day + timedelta(days=i) <= last]
+    before = [day - timedelta(days=i) for i in range(1, 15)]
+    ref = next((d for d in after + before if day_kind(d) == kind), day - timedelta(days=7))
     m = count(ref)
     return n > 0 and (m == 0 or n >= 0.8 * m)
 
