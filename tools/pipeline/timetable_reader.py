@@ -28,6 +28,10 @@ NOT_STARTED_MIN = 60     # R-56
 # R-56, nuit (2 janvier 2027) : départs d'après minuit écrits au jour suivant (00:15 au lieu de 24:15), avant une coupure
 NIGHT_BEFORE_S = 3 * 3600      # départ avant 03:00 du jour de service...
 NIGHT_BREAK_S = 90 * 60        # ... suivi d'une coupure de 90 min au moins : fin de soirée de la veille
+# R-56, arrêts de service (2 janvier 2027, constat de Julien : A01 « 1 h 15 » à 03:45, premier départ du matin à 05:00)
+SERVICE_BREAK_S = 2 * 3600     # une coupure de 2 h au moins sépare deux blocs, à toute heure
+EARLY_BREAK_S = 60 * 60        # avant 06:00, une coupure de plus d'une heure suffit (départ isolé de la nuit)
+EARLY_BEFORE_S = 6 * 3600      # heure de Paris du départ qui précède la coupure
 LIMIT = 4                # R-56
 RESUME_LOOKAHEAD_DAYS = 7    # R-57, D-6 : « Reprise à » cherchée jusqu'à 7 jours après la fenêtre J-1 → J+1
 NEARBY_RADIUS_M = 800        # R-101, D-8 : « autour de moi », quais à 800 m au plus (environ 10 min à pied)
@@ -71,8 +75,11 @@ def service_blocks(events: list) -> list:
     2 janvier 2027, constat de Julien : RER B « 3 h 48 » à 01:06 au lieu de « Reprise à 04:55 ») : le GTFS d'IDFM écrit
     certains départs d'après minuit au jour de service suivant (00:15 au lieu de 24:15 la veille : RER B et C, T9, T11,
     183, 9112, EX 100) ; les départs d'un jour de service avant [NIGHT_BEFORE_S] qui précèdent sa première coupure d'au
-    moins [NIGHT_BREAK_S] sont la fin de soirée de la veille et rejoignent son bloc. Une coupure en journée ne change
-    rien, ni un service de nuit continu (Noctilien)."""
+    moins [NIGHT_BREAK_S] sont la fin de soirée de la veille et rejoignent son bloc. Arrêts de service (correction du
+    2 janvier 2027, constat de Julien : A01 « 1 h 15 » à 03:45, un départ isolé à 03:00 ouvrant le bloc du jour avant
+    la prise de service de 05:00 ; Noctilien « 17 h » en journée) : un bloc est coupé à toute coupure d'au moins
+    [SERVICE_BREAK_S], et à une coupure de plus de [EARLY_BREAK_S] après un départ d'avant 06:00 (heure de Paris). Un
+    trou plus court en journée ne coupe rien : la carte garde son attente (R-107)."""
     by_date = {}
     for e in events:
         by_date.setdefault(e.service_date, []).append(e)
@@ -89,7 +96,17 @@ def service_blocks(events: list) -> list:
         if cut:
             blocks.setdefault(d - timedelta(days=1), []).extend(evs[:cut])
         blocks.setdefault(d, []).extend(evs[cut:])
-    out = [sorted(b, key=lambda e: (e.epoch, e.stop_point, e.headsign, e.pattern_id, e.seq)) for b in blocks.values() if b]
+    out = []
+    for b in blocks.values():
+        b = sorted(b, key=lambda e: (e.epoch, e.stop_point, e.headsign, e.pattern_id, e.seq))
+        start = 0
+        for i in range(len(b) - 1):
+            gap = b[i + 1].epoch - b[i].epoch
+            if gap >= SERVICE_BREAK_S or (gap > EARLY_BREAK_S and b[i].departure_s % 86400 < EARLY_BEFORE_S):
+                out.append(b[start:i + 1])
+                start = i + 1
+        if b[start:]:
+            out.append(b[start:])
     return sorted(out, key=lambda b: b[0].epoch)
 
 
