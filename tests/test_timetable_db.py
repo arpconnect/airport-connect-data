@@ -338,33 +338,38 @@ def home_structure(tt: Timetable, db_path: Path) -> None:
             if not ok:
                 bad.append((g.line, g.sector, x.stop_point))
     check("accueil Paris : chaque départ mène à un aéroport du secteur de sa carte", bad, [])
-    order = [(g.sector, g.board.passages[0].epoch if g.board.passages else None) for g in groups]
-    sorted_ok = all(
-        (SECTORS.index(a[0]), a[1] is None, a[1] or 0) <=
-        (SECTORS.index(b[0]), b[1] is None, b[1] or 0) for a, b in zip(order, order[1:]))
-    check("accueil Paris : cartes groupées par aéroport puis triées par prochain départ", sorted_ok, True)
+    # R-104 (par ligne depuis le 2 janvier 2027) : par aéroport ; cartes avec passage d'abord ; puis l'ordre des lignes
+    # de l'aéroport (line_ranks, R-165) ; les deux sens d'une ligne par prochain départ.
+    import timetable_reader as trr
+    ranks = tt.line_ranks()
+
+    def line_key(g, sector):
+        r = ranks.get((g.line, g.sector or sector))
+        return (r is None, r if r is not None else 0)
+
+    order = [(SECTORS.index(g.sector), not g.board.passages, *line_key(g, None), trr.next_departure(g.board)) for g in groups]
+    check("accueil Paris : cartes groupées par aéroport, avec passage d'abord, puis par ligne", order, sorted(order))
     for pid in ("cdg-t2", "orly-4"):
         gs = tt.place_departures(pid, now)
-        firsts = [g.board.passages[0].epoch for g in gs if g.board.passages]
-        check(f"accueil {pid} : cartes avec départ d'abord, par prochain départ",
-              firsts == sorted(firsts) and all(g.board.passages for g in gs[:len(firsts)]), True)
+        sector = tt.con.execute("SELECT sector FROM place WHERE id = ?", (pid,)).fetchone()[0]
+        keys = [(not g.board.passages, *line_key(g, sector), trr.next_departure(g.board)) for g in gs]
+        check(f"accueil {pid} : cartes avec départ d'abord, puis par ligne", keys, sorted(keys))
         check(f"accueil {pid} : une carte par ligne et par sens", len({(g.line, g.key) for g in gs}), len(gs))
     # D-6 : une fin de service ou une absence de passage proche annonce sa reprise, toujours dans le futur
     resumes = [g.board.next_service_start for pid in ("paris", "cdg-t2", "orly-4") for g in tt.place_departures(pid, now)
                if g.board.next_service_start is not None]
     check("D-6 : « Reprise à » toujours après l'instant consulté", all(r > now.timestamp() for r in resumes), True)
-    # R-104 (D-18) : la nuit, depuis Paris vers Roissy, les lignes en service passent devant celles qui ont fini, et
-    # celles qui ont fini sont rangées par heure de reprise (les Noctilien avant les lignes de jour).
-    import timetable_reader as trr
+    # R-104 : à toute heure, depuis Paris vers Roissy, les lignes en service passent devant celles qui ont fini, et
+    # chacune des deux parts suit l'ordre des lignes (RER B, 350, 351, 9509, 9517, puis les Noctilien).
     for h in range(0, 24):
         at = now.replace(hour=h, minute=40)
         gs = [g for g in tt.place_departures("paris", at) if g.sector == "ROISSY"]
-        keys = [(not g.board.passages, trr.next_departure(g.board)) for g in gs]
+        keys = [(not g.board.passages, *line_key(g, None), trr.next_departure(g.board)) for g in gs]
         if keys != sorted(keys):
-            check(f"R-104 : Paris → Roissy à {h:02d}:40 trié par prochain départ puis reprise", keys, sorted(keys))
+            check(f"R-104 : Paris → Roissy à {h:02d}:40 trié par ligne", keys, sorted(keys))
             break
     else:
-        check("R-104 : Paris → Roissy trié par prochain départ puis reprise, à chaque heure", True, True)
+        check("R-104 : Paris → Roissy trié par ligne, lignes en service d'abord, à chaque heure", True, True)
     # R-101, D-8 : autour de moi, depuis le premier quai de chaque lieu aéroportuaire
     import timetable_reader as tr
     for pid in ("cdg-t2", "orly-4", "bourget-gare"):
