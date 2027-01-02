@@ -25,6 +25,9 @@ from zoneinfo import ZoneInfo
 
 REVEAL_MIN = 15          # R-56
 NOT_STARTED_MIN = 60     # R-56
+# R-56, nuit (2 janvier 2027) : départs d'après minuit écrits au jour suivant (00:15 au lieu de 24:15), avant une coupure
+NIGHT_BEFORE_S = 3 * 3600      # départ avant 03:00 du jour de service...
+NIGHT_BREAK_S = 90 * 60        # ... suivi d'une coupure de 90 min au moins : fin de soirée de la veille
 LIMIT = 4                # R-56
 RESUME_LOOKAHEAD_DAYS = 7    # R-57, D-6 : « Reprise à » cherchée jusqu'à 7 jours après la fenêtre J-1 → J+1
 NEARBY_RADIUS_M = 800        # R-101, D-8 : « autour de moi », quais à 800 m au plus (environ 10 min à pied)
@@ -61,6 +64,33 @@ def _best_place(place_of: dict, stop_points) -> Optional[str]:
     """Lieu le plus précis (sous-lieu d'abord), puis premier dans l'ordre du sélecteur, parmi ceux des quais."""
     found = [place_of[sp] for sp in stop_points if sp in place_of]
     return min(found, key=lambda x: (-x[1], x[2]))[0] if found else None
+
+
+def service_blocks(events: list) -> list:
+    """Blocs de service (R-56) : passages d'une même date de service, ordonnés par premier départ. Nuit (correction du
+    2 janvier 2027, constat de Julien : RER B « 3 h 48 » à 01:06 au lieu de « Reprise à 04:55 ») : le GTFS d'IDFM écrit
+    certains départs d'après minuit au jour de service suivant (00:15 au lieu de 24:15 la veille : RER B et C, T9, T11,
+    183, 9112, EX 100) ; les départs d'un jour de service avant [NIGHT_BEFORE_S] qui précèdent sa première coupure d'au
+    moins [NIGHT_BREAK_S] sont la fin de soirée de la veille et rejoignent son bloc. Une coupure en journée ne change
+    rien, ni un service de nuit continu (Noctilien)."""
+    by_date = {}
+    for e in events:
+        by_date.setdefault(e.service_date, []).append(e)
+    blocks = {}
+    for d, evs in by_date.items():
+        evs = sorted(evs, key=lambda e: (e.epoch, e.stop_point, e.headsign, e.pattern_id, e.seq))
+        cut = 0
+        for i in range(len(evs) - 1):
+            if evs[i].departure_s >= NIGHT_BEFORE_S:
+                break
+            if evs[i + 1].epoch - evs[i].epoch >= NIGHT_BREAK_S:
+                cut = i + 1
+                break
+        if cut:
+            blocks.setdefault(d - timedelta(days=1), []).extend(evs[:cut])
+        blocks.setdefault(d, []).extend(evs[cut:])
+    out = [sorted(b, key=lambda e: (e.epoch, e.stop_point, e.headsign, e.pattern_id, e.seq)) for b in blocks.values() if b]
+    return sorted(out, key=lambda b: b[0].epoch)
 
 
 def kept(epoch: float, now_s: float) -> bool:
@@ -417,10 +447,7 @@ class Timetable:
                 return StopBoard(status="no_data")
             return StopBoard(status="no_service_soon",
                              next_service_start=self._next_service_start(line_code, sps, days[-1], now_s, headsign_filter, allowed))
-        blocks = {}
-        for e in events:
-            blocks.setdefault(e.service_date, []).append(e)
-        ordered = sorted(blocks.values(), key=lambda b: b[0].epoch)
+        ordered = service_blocks(events)
         reveal, window = REVEAL_MIN * 60, NOT_STARTED_MIN * 60
         # R-55 : un passage théorique reste visible jusqu'à 59 s après son heure (« 0 min »)
         active = next((b for b in ordered if b[0].epoch - reveal <= now_s and kept(b[-1].epoch, now_s)), None)

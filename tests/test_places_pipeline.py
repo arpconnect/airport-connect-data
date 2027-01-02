@@ -396,14 +396,16 @@ def main() -> int:
             g = [x for x in tt.place_departures("paris", datetime(2026, 7, 3, hh, mm, tzinfo=PARIS)) if x.line == line][0]
             return (g.board.status, g.board.boundary, g.board.incomplete,
                     [datetime.fromtimestamp(q.epoch, PARIS).strftime("%H:%M") for q in g.board.passages])
+        # Ligne Z : départ de 00:05 écrit au jour de service suivant, puis coupure jusqu'à 23:50 : fin de soirée de la
+        # veille (R-56, nuit, 2 janvier 2027) ; jusque-là, 23:50 et 00:40 du lendemain s'affichaient aussi, à 23 h de là.
         check("veille non couverte, 00:00 : passages du jour marqués incomplets, sans frontière",
-              card("BUS_Z", 0, 0), ("ok", None, True, ["00:05", "23:50", "00:40"]))
+              card("BUS_Z", 0, 0), ("ok", None, True, ["00:05"]))
         check("veille non couverte, 00:30 : aucun passage visible → « Horaires indisponibles », pas « Service terminé »",
               card("BUS_X", 0, 30), ("no_data", None, False, []))
         check("après le dernier trajet possible de la veille (01:10), la frontière de service revient",
               card("BUS_X", 1, 20), ("ok", "service_ended", False, []))
         check("après le dernier trajet possible de la veille, plus d'indication d'horaires incomplets",
-              card("BUS_Z", 1, 20), ("ok", None, False, ["23:50", "00:40"]))
+              card("BUS_Z", 1, 20), ("ok", "service_ended", False, []))
         tt.con.close()
 
         cases = [
