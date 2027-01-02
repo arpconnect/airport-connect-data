@@ -156,6 +156,36 @@
       "bg": "ink-muted",
       "min": 4.5,
       "use": "pastille d'une ligne en suspens (28 décembre 2026)"
+    },
+    {
+      "fg": "traffic-disrupted",
+      "bg": "paper",
+      "min": 3,
+      "use": "pastille « Trafic perturbé » d'une tuile"
+    },
+    {
+      "fg": "traffic-disrupted",
+      "bg": "surface",
+      "min": 3,
+      "use": "pastille « Trafic perturbé » sur carte"
+    },
+    {
+      "fg": "traffic-interrupted",
+      "bg": "paper",
+      "min": 3,
+      "use": "pastille « Trafic interrompu » d'une tuile"
+    },
+    {
+      "fg": "traffic-interrupted",
+      "bg": "surface",
+      "min": 4.5,
+      "use": "compte des lignes bloquantes en tête de carte"
+    },
+    {
+      "fg": "live",
+      "bg": "paper",
+      "min": 3,
+      "use": "pastille « Trafic normal » d'une tuile"
     }
   ],
   "line_badges": {
