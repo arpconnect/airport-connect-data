@@ -33,20 +33,20 @@
    "source": "Suite du message précédent, au moins un mois après le changement (demande de Julien du 24 novembre 2026)."
   },
   {
-   "id": "orly-express-7813",
+   "id": "orly-5154-interim",
    "kind": "info",
    "sectors": ["ORLY"],
    "lines": ["BUS_5154", "BUS_7813"],
    "screens": ["plan", "line"],
-   "title": {"fr": "Nouvelle ligne Express 7813", "en": "New Express line 7813"},
+   "title": {"fr": "Ligne 5154 maintenue", "en": "Line 5154 maintained"},
    "body": {
-    "fr": "À partir du 4 janvier 2027, les lignes 5154 et 9111 fusionnent dans la nouvelle ligne Express 7813, entre Saint-Quentin-en-Yvelines - Montigny et l'aéroport d'Orly : un départ toutes les 30 minutes aux heures de pointe et toutes les 60 minutes aux heures creuses.",
-    "en": "From 4 January 2027, lines 5154 and 9111 merge into the new Express line 7813, between Saint-Quentin-en-Yvelines - Montigny and Orly airport: one departure every 30 minutes at peak times and every 60 minutes off-peak."
+    "fr": "Jusqu'au 29 janvier, a minima, la ligne 5154 continue de circuler selon ses horaires habituels : la nouvelle ligne Express 7813, qui devait la remplacer le 4 janvier 2027, voit sa mise en service retardée. En cas d'évolution de la situation, les informations seront actualisées automatiquement.",
+    "en": "Until 29 January at least, line 5154 keeps running on its usual timetable: the new Express line 7813, which was due to replace it on 4 January 2027, has had its launch delayed. Should the situation change, this information will be updated automatically."
    },
-   "start": "2026-12-05T00:00",
-   "end": "2027-02-01T00:00",
-   "decided_on": "2026-12-05",
-   "source": "Ville des Clayes-sous-Bois, « Mobilités : du nouveau pour vos trajets dans les transports en commun », 2 décembre 2026 (https://www.lesclayessousbois.fr/news/mobilite/mobilites--du-nouveau-pour-vos-trajets-dans-les-transports-en-commun), relevé le 5 décembre 2026 ; ligne 7813 au référentiel d'IDFM (C02893, « prochainement active »). Limité aux pages des lignes 5154 et 7813 (clé « lines »), jusqu'à un mois après la mise en service."
+   "start": "2027-01-02T00:00",
+   "end": "2027-01-30T00:00",
+   "decided_on": "2027-01-02",
+   "source": "Texte de Julien du 2 janvier 2027 (« a minima » sans accent). Intérim décidé le même jour : 7813 toujours absente du GTFS et « prochainement active » au référentiel des lignes d'IDFM (C02893, sans plan ni fiche), 5154 publiée par IDFM tous les jours jusqu'au 29 janvier 2027 (GTFS du 2 janvier 2027, diagnostic du dépôt public). Remplace le message « Nouvelle ligne Express 7813 » du 5 décembre 2026. Fin à prolonger avec l'intérim (succession_interim de la 5154, data/lines.json)."
   }
  ]
 }

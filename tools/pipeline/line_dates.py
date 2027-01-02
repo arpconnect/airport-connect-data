@@ -13,6 +13,10 @@ prennent en compte d'eux-mêmes à la date du traitement : aucune intervention l
   la remplaçante attend sans bloquer la publication (`line_succession_suspended`, alerte) : l'application montre alors
   les deux lignes « en suspens », grisées, sans horaires (clé `line_successions` de `meta`). Tout reprend de soi-même
   dès que la remplaçante est publiée : la ligne remplacée n'est plus suivie, la remplaçante entre dans la base.
+- Intérim (2 janvier 2027, décision de Julien) : une ligne remplacée qui porte `succession_interim` (`until` : dernier
+  jour assuré cité par les messages) reste en service dans l'application tant que sa remplaçante n'est pas publiée, et
+  seule la remplaçante est en suspens, dès la publication de l'intérim (clé `interim_until` de la succession). La chaîne
+  garde la ligne remplacée comme pour une succession en suspens.
 """
 
 from __future__ import annotations
@@ -48,6 +52,15 @@ def not_started(line: dict, today: date) -> bool:
     return start is not None and today < start
 
 
+def interim_until(line: dict) -> date | None:
+    """Intérim (2 janvier 2027) : dernier jour assuré de la ligne remplacée, None sans intérim ou date illisible."""
+    v = (line.get("succession_interim") or {}).get("until")
+    try:
+        return date.fromisoformat(v) if isinstance(v, str) else None
+    except ValueError:
+        return None
+
+
 def succession_start(line: dict, by_id: dict) -> date | None:
     """Jour où la remplaçante de [line] doit prendre le relais : son premier jour annoncé, sinon le lendemain du dernier
     jour de [line] ; None sans remplaçante connue."""
@@ -75,7 +88,11 @@ def successions(lines_doc: dict) -> dict:
             "sectors": sorted({s for x in pair for s in x.get("sectors", [])}),
             "labels": {x["id"]: (x.get("gtfs") or {}).get("short_name") or x["id"] for x in pair},
             "navitia": [x["navitia_line_id"] for x in pair if x.get("navitia_line_id")],
+            "navitia_lines": {x["id"]: x["navitia_line_id"] for x in pair if x.get("navitia_line_id")},
         }
+        until = interim_until(l)
+        if until is not None:
+            out[l["id"]]["interim_until"] = until.isoformat()
     return out
 
 
@@ -108,7 +125,8 @@ def lines_on(lines_doc: dict, today: date, published: set | None = None) -> tupl
                 l["state"] = "pending"
             warnings.append(("line_succession_suspended", {
                 "line": l["id"], "successor": succ["id"], "successor_route_id": succ["idfm_route_id"],
-                "from": succession_start(l, by_id).isoformat(), "kept": l["state"] == "active"}))
+                "from": succession_start(l, by_id).isoformat(), "kept": l["state"] == "active",
+                "interim": interim_until(l) is not None}))
             continue
         if l["id"] in suspended.values():
             l["state"] = "pending"

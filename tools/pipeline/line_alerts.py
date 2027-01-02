@@ -147,12 +147,18 @@ def alerts(reports: list) -> list:
                     "publication. L'alerte se referme d'elle-même dès que la ligne est publiée.")
             elif w["code"] == "line_succession_suspended":
                 succ = d.get("successor")
+                interim = bool(d.get("interim"))
                 add("line_succession_suspended", line,
-                    f"Lignes {line} et {succ} en suspens : {succ} pas encore publiée par IDFM",
+                    (f"Ligne {succ} en suspens, {line} maintenue : {succ} pas encore publiée par IDFM" if interim
+                     else f"Lignes {line} et {succ} en suspens : {succ} pas encore publiée par IDFM"),
                     f"La ligne {succ} (`{d.get('successor_route_id')}`) devait remplacer la {line} à partir du "
-                    f"{d.get('from')} (R-14), mais le GTFS du jour n'en contient aucun trajet. Les deux lignes sont "
-                    "« en suspens » dans l'application : cartes, favoris, plans et info trafic grisés, fiches et "
-                    "itinéraires indisponibles, avec un message d'explication. La publication des horaires continue. "
+                    f"{d.get('from')} (R-14), mais le GTFS du jour n'en contient aucun trajet. "
+                    + (f"Intérim (`succession_interim` de la {line}) : la {line} reste en service dans l'application, "
+                       f"seule la {succ} est « en suspens » (carte grisée, message d'explication). Prolonger `until` si "
+                       f"IDFM prolonge la {line}. " if interim else
+                       "Les deux lignes sont « en suspens » dans l'application : cartes, favoris, plans et info trafic "
+                       "grisés, fiches et itinéraires indisponibles, avec un message d'explication. ")
+                    + "La publication des horaires continue. "
                     + ("" if d.get("kept") else f"IDFM ne publie plus la {line} non plus : elle n'est plus dans la base. ")
                     + "L'alerte se referme d'elle-même dès que la remplaçante est publiée ; si la date a changé, corriger "
                     "`service_from` de la remplaçante et `service_until` de la ligne remplacée.")

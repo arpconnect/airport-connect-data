@@ -175,6 +175,13 @@ check("succession en suspens : une alerte, titre",
       [(a["key"], a["title"]) for a in got10],
       [("line_succession_suspended:BUS_5154", "Lignes BUS_5154 et BUS_7813 en suspens : BUS_7813 pas encore publiée par IDFM")])
 check("succession en suspens : publication non bloquée annoncée", "La publication des horaires continue" in got10[0]["body"], True)
+interim = {"built": True, "errors": [], "warnings": [{"code": "line_succession_suspended", "detail": {
+    "line": "BUS_5154", "successor": "BUS_7813", "successor_route_id": "IDFM:C02893", "from": "2027-01-04", "kept": True,
+    "interim": True}}]}
+got11 = la.alerts([interim])
+check("intérim (2 janvier 2027) : même clé, titre et texte de l'intérim",
+      ([(a["key"], a["title"]) for a in got11], "reste en service" in got11[0]["body"]),
+      ([("line_succession_suspended:BUS_5154", "Ligne BUS_7813 en suspens, BUS_5154 maintenue : BUS_7813 pas encore publiée par IDFM")], True))
 api10 = FakeApi([f"x\n\n{la.KEY_PREFIX}line_succession_suspended:BUS_5154 -->"])
 check("succession en suspens : refermée quand la remplaçante est publiée",
       la.resolve([], [{"built": True, "errors": [], "warnings": []}], la.GitHub("o/r", "jeton", opener=api10)),

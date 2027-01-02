@@ -155,6 +155,12 @@ def lines_registry() -> None:
             ok = "service_until" in l and _iso_required(nxt.get("service_from")) and \
                 date.fromisoformat(nxt["service_from"]) == date.fromisoformat(l["service_until"]) + timedelta(days=1)
             check("lines.json", f"{f} : ligne suivante dès le lendemain du dernier jour", ok, True)
+        # Intérim (2 janvier 2027) : ligne remplacée maintenue tant que sa remplaçante manque, jour assuré daté et décidé.
+        if "succession_interim" in l:
+            it = l["succession_interim"] or {}
+            check("lines.json", f"{f} : intérim d'une ligne remplacée", "successor" in l, True)
+            check("lines.json", f"{f} : intérim daté et décidé (AAAA-MM-JJ)",
+                  _iso_required(it.get("until")) and _iso_required(it.get("decided_on")) and bool((it.get("note") or "").strip()), True)
     hub_members = [m for members in doc["groups"]["NOCTILIEN"]["hubs"].values() for m in members]
     for m in hub_members:
         check("lines.json", f"pôle Noctilien {m} présent", m in ids, True)

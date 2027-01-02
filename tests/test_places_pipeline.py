@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "pipeline"))
 import build_timetable as bt  # noqa: E402
 from timetable_reader import Timetable  # noqa: E402
+import line_dates as ld  # noqa: E402
 
 PARIS = ZoneInfo("Europe/Paris")
 failures, passed = [], 0
@@ -556,16 +557,30 @@ def main() -> int:
               ([e["code"] for e in rep.errors], states["BUS_X"], states["BUS_Y"]), ([], "active", "pending"))
         check("relais sans publication : alerte de suspension datée",
               [w["detail"] for w in rep.warnings if w["code"] == "line_succession_suspended"],
-              [{"line": "BUS_X", "successor": "BUS_Y", "successor_route_id": "RY", "from": "2026-07-10", "kept": True}])
+              [{"line": "BUS_X", "successor": "BUS_Y", "successor_route_id": "RY", "from": "2026-07-10", "kept": True,
+                "interim": False}])
         con = sqlite3.connect(tmp / "swap-late.sqlite")
         check("relais sans publication : succession publiée dans meta, X dans la base",
               (json.loads(con.execute("SELECT value FROM meta WHERE key='line_successions'").fetchone()[0]),
                sorted(r[0] for r in con.execute("SELECT code FROM line"))),
               ({"BUS_X": {"successor": "BUS_Y", "from": "2026-07-10", "sectors": sorted({s for l in (lx, ly) for s in l["sectors"]}),
                           "labels": {"BUS_X": lx["gtfs"]["short_name"], "BUS_Y": ly["gtfs"]["short_name"]},
-                          "navitia": [l["navitia_line_id"] for l in (lx, ly) if l.get("navitia_line_id")]}},
+                          "navitia": [l["navitia_line_id"] for l in (lx, ly) if l.get("navitia_line_id")],
+                          "navitia_lines": {l["id"]: l["navitia_line_id"] for l in (lx, ly) if l.get("navitia_line_id")}}},
                ["BUS_X", "BUS_Z"]))
         con.close()
+        # Intérim (2 janvier 2027, décision de Julien) : X maintenue, seule Y en suspens ; jour assuré publié.
+        interim = copy.deepcopy(dated)
+        next(l for l in interim["lines"] if l["id"] == "BUS_X")["succession_interim"] = {"until": "2026-07-29", "decided_on": "2026-07-02"}
+        rep, res, states = run_dated(swap_early, "swap-interim", date(2026, 7, 10), interim)
+        con = sqlite3.connect(tmp / "swap-interim.sqlite")
+        got = json.loads(con.execute("SELECT value FROM meta WHERE key='line_successions'").fetchone()[0])
+        con.close()
+        check("intérim : X gardée, Y en attente, jour assuré publié, alerte marquée intérim",
+              (states["BUS_X"], states["BUS_Y"], got["BUS_X"].get("interim_until"),
+               [w["detail"]["interim"] for w in rep.warnings if w["code"] == "line_succession_suspended"]),
+              ("active", "pending", "2026-07-29", [True]))
+        check("intérim : date illisible ignorée", ld.interim_until({"succession_interim": {"until": "29/01"}}), None)
         swap_stale = tmp / "swap-stale.zip"      # GTFS pas à jour : X publiée au-delà de son dernier jour, Y absente
         make_gtfs(swap_stale, end="20260731", route_dates={"RX": ("20260701", "20260731")}, absent=("RY",))
         rep, res, states = run_dated(swap_stale, "swap-stale", date(2026, 7, 10))
